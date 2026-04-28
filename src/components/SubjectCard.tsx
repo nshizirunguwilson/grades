@@ -171,47 +171,49 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
         </button>
       </div>
 
-      {/* Totals */}
-      <div className="mt-7 pt-5 border-t border-ink-100">
-        <div className="grid grid-cols-3 gap-5">
-          <div>
-            <div className="stat-label">Total FA</div>
-            <div className="stat-value mt-1">
-              {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
-              <span className="text-ink-300 text-base font-sans">/100</span>
-            </div>
-          </div>
-          <div>
-            <div className="stat-label">Total SA</div>
-            <div className="stat-value mt-1">
-              {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
-              <span className="text-ink-300 text-base font-sans">/100</span>
-            </div>
-          </div>
-          <div>
-            <div className="stat-label">Overall</div>
-            <div className="stat-value mt-1">
-              {fmt(stats.overall, 2)}
-              <span className="text-ink-300 text-base font-sans">/100</span>
-            </div>
+      {/* Totals — Total FA / Total SA on the left two columns, Weighted
+          variants stacked beneath them; Overall spans both rows on the right
+          and self-centres vertically. */}
+      <div className="mt-7 pt-5 border-t border-ink-100 grid grid-cols-3 gap-x-5 gap-y-3">
+        {/* Row 1: Total FA */}
+        <div>
+          <div className="stat-label">Total FA</div>
+          <div className="stat-value mt-1 tabular-nums">
+            {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
+            <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
         </div>
-        <div className="mt-4 pt-3 border-t border-dashed border-ink-100 grid grid-cols-2 sm:grid-cols-3 gap-5">
-          <div>
-            <div className="stat-label text-ink-300">Weighted FA</div>
-            <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
-              {fmt(stats.faTotal, 2)}
-              <span className="text-ink-300 text-sm font-sans">/60</span>
-            </div>
+        {/* Row 1: Total SA */}
+        <div>
+          <div className="stat-label">Total SA</div>
+          <div className="stat-value mt-1 tabular-nums">
+            {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
+            <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
-          <div>
-            <div className="stat-label text-ink-300">Weighted SA</div>
-            <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
-              {fmt(stats.saTotal, 2)}
-              <span className="text-ink-300 text-sm font-sans">/40</span>
-            </div>
+        </div>
+        {/* Right column: Overall, vertically centred across both rows */}
+        <div className="row-span-2 self-center">
+          <div className="stat-label">Overall</div>
+          <div className="stat-value mt-1 tabular-nums">
+            {fmt(stats.overall, 2)}
+            <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
-          <div className="hidden sm:block" aria-hidden />
+        </div>
+        {/* Row 2: Weighted FA */}
+        <div className="pt-3 border-t border-dashed border-ink-100">
+          <div className="stat-label text-ink-300">Weighted FA</div>
+          <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+            {fmt(stats.faTotal, 2)}
+            <span className="text-ink-300 text-sm font-sans">/60</span>
+          </div>
+        </div>
+        {/* Row 2: Weighted SA */}
+        <div className="pt-3 border-t border-dashed border-ink-100">
+          <div className="stat-label text-ink-300">Weighted SA</div>
+          <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+            {fmt(stats.saTotal, 2)}
+            <span className="text-ink-300 text-sm font-sans">/40</span>
+          </div>
         </div>
       </div>
     </section>

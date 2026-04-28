@@ -119,8 +119,10 @@ export function ReportCard({
             <span>
               {counted} of {total} subject{total === 1 ? "" : "s"} with marks
             </span>
-            <span className="text-ink-200 hidden sm:inline">·</span>
-            <SavedIndicator lastSavedAt={lastSavedAt} />
+            <span className="text-ink-200 hidden sm:inline no-print">·</span>
+            <span className="no-print">
+              <SavedIndicator lastSavedAt={lastSavedAt} />
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap no-print">
@@ -180,7 +182,7 @@ export function ReportCard({
             type="button"
             onClick={() => window.print()}
             className="btn-outline"
-            title="Save your report as PDF (uses your browser's Print dialog)"
+            title="Save as PDF. In the print dialog, open ‘More settings’ and turn off ‘Headers and footers’ for a cleaner export."
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 6 2 18 2 18 9" />

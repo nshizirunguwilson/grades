@@ -13,6 +13,11 @@
     font-feature-settings: "ss01", "ss02";
     letter-spacing: -0.003em;
   }
+  .font-serif {
+    /* Tune Fraunces opsz/SOFT axes for that warm editorial feel */
+    font-variation-settings: "opsz" 96, "SOFT" 100;
+    font-feature-settings: "ss01", "ss02";
+  }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -69,6 +74,12 @@
   @page {
     size: A4;
     margin: 16mm;
+    /* Suppresses the URL/page-number/timestamp browser headers in
+       Chromium-based browsers when "Headers and footers" is left on. */
+    @top-left { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-right { content: ""; }
   }
   html,
   body {

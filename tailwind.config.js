@@ -5,7 +5,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Hanken Grotesk"', "ui-sans-serif", "system-ui", "sans-serif"],
-        serif: ['"Instrument Serif"', "ui-serif", "Georgia", "serif"],
+        serif: ["Fraunces", "ui-serif", "Georgia", "serif"],
       },
       colors: {
         ink: {

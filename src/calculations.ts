@@ -20,11 +20,9 @@ export type SubjectStats = {
 };
 
 function pickValue(item: GradeItem, forecast: boolean): number | null {
-  if (forecast) {
-    if (item.value != null) return item.value;
-    if (item.whatIf != null) return item.whatIf;
-    return null;
-  }
+  // In forecast mode, the hypothetical mark always wins — that's the whole
+  // point of "what-if". When forecast is off, only the real value counts.
+  if (forecast && item.whatIf != null) return item.whatIf;
   return item.value;
 }
 

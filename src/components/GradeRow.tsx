@@ -93,78 +93,90 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
 
       <div className="col-span-3 sm:col-span-2">
         {(() => {
-          const showingWhatIf =
-            forecast && item.value == null && item.whatIf != null;
+          // In forecast mode, the input edits the hypothetical mark.
+          // It pre-fills with whatIf if set, else the real value as a starting
+          // point so the user can tweak from there. Whatever they type lands
+          // in whatIf and overrides the real value in the projection.
+          const showingWhatIf = forecast && item.whatIf != null;
+          const inputValue = forecast
+            ? item.whatIf ?? item.value
+            : item.value;
+          const hasRealValue = item.value != null;
           return (
-            <div
-              className={`flex items-center gap-1 rounded-md transition-colors ${
-                showingWhatIf
-                  ? "bg-amber-50 border border-dashed border-amber-400 px-2"
-                  : ""
-              }`}
-            >
-              <NumberInput
-                ariaLabel={showingWhatIf ? "What-if mark" : "Mark"}
-                value={
-                  forecast && item.value == null ? item.whatIf : item.value
-                }
-                onChange={(v) => {
-                  const safe = clampValue(v);
-                  if (forecast && item.value == null)
-                    onChange({ whatIf: safe });
-                  else onChange({ value: safe, whatIf: null });
-                }}
-                placeholder="—"
-                min={0}
-                max={100}
-                step={0.5}
-                className={`bg-transparent border-0 px-0 py-1.5 placeholder-ink-300 focus:outline-none transition-colors w-full text-[15px] ${
+            <>
+              <div
+                className={`flex items-center gap-1 rounded-md transition-colors ${
                   showingWhatIf
-                    ? "text-amber-900 italic font-semibold"
-                    : "border-b border-ink-200 focus:border-ink-700 text-ink-800"
-                } ${valueOver ? "text-red-600" : ""}`}
-              />
-              <span
-                className={`text-xs ${
-                  showingWhatIf ? "text-amber-600" : "text-ink-300"
+                    ? "bg-amber-50 border border-dashed border-amber-400 px-2"
+                    : ""
                 }`}
               >
-                /100
-              </span>
-              {showingWhatIf && (
-                <button
-                  type="button"
-                  onClick={() => onChange({ whatIf: null })}
-                  className="p-0.5 rounded hover:bg-amber-200 text-amber-800"
-                  aria-label="Clear what-if and restore real mark"
-                  title="Clear what-if · restore real mark"
+                <NumberInput
+                  ariaLabel={showingWhatIf ? "What-if mark" : "Mark"}
+                  value={inputValue}
+                  onChange={(v) => {
+                    const safe = clampValue(v);
+                    if (forecast) onChange({ whatIf: safe });
+                    else onChange({ value: safe });
+                  }}
+                  placeholder="—"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  className={`bg-transparent border-0 px-0 py-1.5 placeholder-ink-300 focus:outline-none transition-colors w-full text-[15px] ${
+                    showingWhatIf
+                      ? "text-amber-900 italic font-semibold"
+                      : "border-b border-ink-200 focus:border-ink-700 text-ink-800"
+                  } ${valueOver ? "text-red-600" : ""}`}
+                />
+                <span
+                  className={`text-xs ${
+                    showingWhatIf ? "text-amber-700" : "text-ink-300"
+                  }`}
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 12a9 9 0 1 0 3-6.7" />
-                    <polyline points="3 4 3 10 9 10" />
-                  </svg>
-                </button>
+                  /100
+                </span>
+                {showingWhatIf && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ whatIf: null })}
+                    className="p-0.5 rounded hover:bg-amber-200 text-amber-800"
+                    aria-label={
+                      hasRealValue
+                        ? "Rewind to real mark"
+                        : "Clear what-if mark"
+                    }
+                    title={
+                      hasRealValue
+                        ? `Rewind to real mark (${item.value})`
+                        : "Clear what-if mark"
+                    }
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 12a9 9 0 1 0 3-6.7" />
+                      <polyline points="3 4 3 10 9 10" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              {showingWhatIf && (
+                <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
+                  <span className="font-semibold">What-if</span>
+                  {hasRealValue ? (
+                    <>
+                      {" "}· overriding real mark{" "}
+                      <span className="text-amber-900 font-medium">
+                        {item.value}
+                      </span>
+                    </>
+                  ) : (
+                    " · projection only"
+                  )}
+                </p>
               )}
-            </div>
+            </>
           );
         })()}
-        {forecast && item.value == null && item.whatIf != null && (
-          <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
-            <span className="font-semibold">What-if</span> · projection only
-          </p>
-        )}
-        {forecast && item.value != null && item.whatIf != null && (
-          <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
-            What-if hidden — real mark recorded.{" "}
-            <button
-              type="button"
-              onClick={() => onChange({ value: null })}
-              className="underline hover:text-amber-900"
-            >
-              show what-if
-            </button>
-          </p>
-        )}
       </div>
 
       <div className="col-span-1 flex justify-end">
