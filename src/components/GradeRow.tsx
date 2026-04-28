@@ -93,15 +93,17 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
 
       <div className="col-span-3 sm:col-span-2">
         {(() => {
-          // In forecast mode, the input edits the hypothetical mark.
-          // It pre-fills with whatIf if set, else the real value as a starting
-          // point so the user can tweak from there. Whatever they type lands
-          // in whatIf and overrides the real value in the projection.
+          // In forecast mode the input is dedicated to whatIf. When whatIf
+          // is null, the field shows empty — the real mark surfaces as a
+          // placeholder hint and through the caption beneath. This avoids
+          // the "delete the last digit and the real value pops back"
+          // surprise, because clearing the input no longer triggers a
+          // fallback to value.
           const showingWhatIf = forecast && item.whatIf != null;
-          const inputValue = forecast
-            ? item.whatIf ?? item.value
-            : item.value;
+          const inputValue = forecast ? item.whatIf : item.value;
           const hasRealValue = item.value != null;
+          const placeholder =
+            forecast && hasRealValue ? String(item.value) : "—";
           return (
             <>
               <div
@@ -112,14 +114,16 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                 }`}
               >
                 <NumberInput
-                  ariaLabel={showingWhatIf ? "What-if mark" : "Mark"}
+                  ariaLabel={
+                    forecast ? "What-if mark (overrides real grade)" : "Mark"
+                  }
                   value={inputValue}
                   onChange={(v) => {
                     const safe = clampValue(v);
                     if (forecast) onChange({ whatIf: safe });
                     else onChange({ value: safe });
                   }}
-                  placeholder="—"
+                  placeholder={placeholder}
                   min={0}
                   max={100}
                   step={0.5}
@@ -159,7 +163,7 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                   </button>
                 )}
               </div>
-              {showingWhatIf && (
+              {showingWhatIf ? (
                 <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
                   <span className="font-semibold">What-if</span>
                   {hasRealValue ? (
@@ -173,7 +177,15 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                     " · projection only"
                   )}
                 </p>
-              )}
+              ) : forecast && hasRealValue ? (
+                <p className="mt-1 text-[10.5px] text-ink-400 leading-tight">
+                  Real mark{" "}
+                  <span className="text-ink-700 font-medium">
+                    {item.value}
+                  </span>{" "}
+                  · type to project
+                </p>
+              ) : null}
             </>
           );
         })()}
