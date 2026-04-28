@@ -158,21 +158,21 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
         <div>
           <div className="stat-label">Total FA</div>
           <div className="stat-value mt-1">
-            {fmt(stats.faTotal, 1)}
-            <span className="text-ink-300 text-base font-sans">/60</span>
+            {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
+            <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
         </div>
         <div>
           <div className="stat-label">Total SA</div>
           <div className="stat-value mt-1">
-            {fmt(stats.saTotal, 1)}
-            <span className="text-ink-300 text-base font-sans">/40</span>
+            {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
+            <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
         </div>
         <div>
           <div className="stat-label">Overall</div>
           <div className="stat-value mt-1">
-            {fmt(stats.overall, 1)}
+            {fmt(stats.overall, 2)}
             <span className="text-ink-300 text-base font-sans">/100</span>
           </div>
         </div>
