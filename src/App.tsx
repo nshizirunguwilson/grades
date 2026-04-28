@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AppState, Subject, StudentInfo } from "./types";
 import { loadState, saveState, uid, blankStudent } from "./storage";
 import { exportToCsv, downloadCsv, importFromCsv } from "./csv";
+import { isSubjectComplete } from "./validation";
 import { SubjectCard } from "./components/SubjectCard";
 import { ReportCard } from "./components/ReportCard";
 import { WhatIfBanner } from "./components/WhatIfBanner";
@@ -69,7 +70,17 @@ export default function App() {
     }));
   };
 
+  const lastSubject =
+    state.subjects.length > 0
+      ? state.subjects[state.subjects.length - 1]
+      : null;
+  const lastCompletion = lastSubject
+    ? isSubjectComplete(lastSubject)
+    : { complete: true, reasons: [] };
+  const canAddSubject = state.subjects.length === 0 || lastCompletion.complete;
+
   const addSubject = () => {
+    if (!canAddSubject) return;
     setState((s) => ({ ...s, subjects: [...s.subjects, blankSubject()] }));
   };
 
@@ -181,6 +192,8 @@ export default function App() {
           onExportCsv={handleExport}
           onImportCsv={handleImport}
           lastSavedAt={lastSavedAt}
+          canAddSubject={canAddSubject}
+          addSubjectBlockedReasons={lastCompletion.reasons}
         />
 
         {/* Subjects */}
@@ -210,12 +223,24 @@ export default function App() {
             <button
               type="button"
               onClick={addSubject}
-              className="w-full flex items-center justify-center gap-2 py-5 rounded-xl border border-dashed border-ink-300 text-ink-500 hover:border-ink-700 hover:text-ink-900 hover:bg-white transition-colors text-sm font-medium"
+              disabled={!canAddSubject}
+              title={
+                canAddSubject
+                  ? "Add another subject"
+                  : `Finish the previous subject first: ${lastCompletion.reasons.join(", ")}`
+              }
+              className={`w-full flex items-center justify-center gap-2 py-5 rounded-xl border border-dashed transition-colors text-sm font-medium ${
+                canAddSubject
+                  ? "border-ink-300 text-ink-500 hover:border-ink-700 hover:text-ink-900 hover:bg-white cursor-pointer"
+                  : "border-ink-200 text-ink-300 cursor-not-allowed bg-ink-50"
+              }`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 5v14M5 12h14" />
               </svg>
-              Add another subject
+              {canAddSubject
+                ? "Add another subject"
+                : `Finish previous subject — ${lastCompletion.reasons.join(", ")}`}
             </button>
           </div>
         )}

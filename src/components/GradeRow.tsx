@@ -92,29 +92,79 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
       </div>
 
       <div className="col-span-3 sm:col-span-2">
-        <div className="flex items-baseline gap-1">
-          <NumberInput
-            ariaLabel="Mark"
-            value={forecast && item.value == null ? item.whatIf : item.value}
-            onChange={(v) => {
-              const safe = clampValue(v);
-              if (forecast && item.value == null) onChange({ whatIf: safe });
-              else onChange({ value: safe, whatIf: null });
-            }}
-            placeholder="—"
-            min={0}
-            max={100}
-            step={0.5}
-            className={`field text-[15px] w-full ${
-              valueOver ? "text-red-600" : ""
-            } ${
-              forecast && item.value == null && item.whatIf != null
-                ? "text-ink-500 italic"
-                : ""
-            }`}
-          />
-          <span className="text-ink-300 text-xs">/100</span>
-        </div>
+        {(() => {
+          const showingWhatIf =
+            forecast && item.value == null && item.whatIf != null;
+          return (
+            <div
+              className={`flex items-center gap-1 rounded-md transition-colors ${
+                showingWhatIf
+                  ? "bg-amber-50 border border-dashed border-amber-400 px-2"
+                  : ""
+              }`}
+            >
+              <NumberInput
+                ariaLabel={showingWhatIf ? "What-if mark" : "Mark"}
+                value={
+                  forecast && item.value == null ? item.whatIf : item.value
+                }
+                onChange={(v) => {
+                  const safe = clampValue(v);
+                  if (forecast && item.value == null)
+                    onChange({ whatIf: safe });
+                  else onChange({ value: safe, whatIf: null });
+                }}
+                placeholder="—"
+                min={0}
+                max={100}
+                step={0.5}
+                className={`bg-transparent border-0 px-0 py-1.5 placeholder-ink-300 focus:outline-none transition-colors w-full text-[15px] ${
+                  showingWhatIf
+                    ? "text-amber-900 italic font-semibold"
+                    : "border-b border-ink-200 focus:border-ink-700 text-ink-800"
+                } ${valueOver ? "text-red-600" : ""}`}
+              />
+              <span
+                className={`text-xs ${
+                  showingWhatIf ? "text-amber-600" : "text-ink-300"
+                }`}
+              >
+                /100
+              </span>
+              {showingWhatIf && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ whatIf: null })}
+                  className="p-0.5 rounded hover:bg-amber-200 text-amber-800"
+                  aria-label="Clear what-if and restore real mark"
+                  title="Clear what-if · restore real mark"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7" />
+                    <polyline points="3 4 3 10 9 10" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          );
+        })()}
+        {forecast && item.value == null && item.whatIf != null && (
+          <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
+            <span className="font-semibold">What-if</span> · projection only
+          </p>
+        )}
+        {forecast && item.value != null && item.whatIf != null && (
+          <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
+            What-if hidden — real mark recorded.{" "}
+            <button
+              type="button"
+              onClick={() => onChange({ value: null })}
+              className="underline hover:text-amber-900"
+            >
+              show what-if
+            </button>
+          </p>
+        )}
       </div>
 
       <div className="col-span-1 flex justify-end">

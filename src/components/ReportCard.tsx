@@ -7,7 +7,11 @@ import {
   FA_TARGET,
   SA_TARGET,
 } from "../calculations";
-import { sanitizeSubjectName } from "../validation";
+import {
+  sanitizeSubjectName,
+  validateFullName,
+  validateSchool,
+} from "../validation";
 import { SavedIndicator } from "./SavedIndicator";
 
 type Props = {
@@ -19,6 +23,8 @@ type Props = {
   onExportCsv: () => void;
   onImportCsv: (file: File) => void;
   lastSavedAt: number | null;
+  canAddSubject: boolean;
+  addSubjectBlockedReasons: string[];
 };
 
 function gpaNote(gpa: number | null, forecast: boolean): string {
@@ -74,6 +80,8 @@ export function ReportCard({
   onExportCsv,
   onImportCsv,
   lastSavedAt,
+  canAddSubject,
+  addSubjectBlockedReasons,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const today = new Date().toLocaleDateString(undefined, {
@@ -185,34 +193,64 @@ export function ReportCard({
       </header>
 
       {/* Student / school */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 pb-6 mb-6 border-b border-ink-200">
-        <div>
-          <label className="stat-label">Student</label>
-          <input
-            type="text"
-            value={state.student.fullName}
-            maxLength={120}
-            onChange={(e) =>
-              onUpdateStudent({ fullName: sanitizeSubjectName(e.target.value) })
-            }
-            placeholder="Your full name"
-            className="w-full mt-1 bg-transparent border-0 border-b border-ink-100 focus:border-ink-700 transition-colors px-0 py-1.5 font-serif text-xl text-ink-900 placeholder-ink-300 focus:outline-none print:border-none"
-          />
-        </div>
-        <div>
-          <label className="stat-label">University / School</label>
-          <input
-            type="text"
-            value={state.student.school}
-            maxLength={120}
-            onChange={(e) =>
-              onUpdateStudent({ school: sanitizeSubjectName(e.target.value) })
-            }
-            placeholder="Institution"
-            className="w-full mt-1 bg-transparent border-0 border-b border-ink-100 focus:border-ink-700 transition-colors px-0 py-1.5 font-serif text-xl text-ink-900 placeholder-ink-300 focus:outline-none print:border-none"
-          />
-        </div>
-      </div>
+      {(() => {
+        const nameCheck = validateFullName(state.student.fullName);
+        const schoolCheck = validateSchool(state.student.school);
+        return (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 pb-6 mb-6 border-b border-ink-200">
+            <div>
+              <label className="stat-label">Student</label>
+              <input
+                type="text"
+                value={state.student.fullName}
+                maxLength={120}
+                onChange={(e) =>
+                  onUpdateStudent({
+                    fullName: sanitizeSubjectName(e.target.value),
+                  })
+                }
+                placeholder="Your full name"
+                aria-invalid={!nameCheck.valid}
+                className={`w-full mt-1 bg-transparent border-0 border-b transition-colors px-0 py-1.5 font-serif text-xl placeholder-ink-300 focus:outline-none print:border-none ${
+                  nameCheck.valid
+                    ? "border-ink-100 focus:border-ink-700 text-ink-900"
+                    : "border-red-400 focus:border-red-600 text-red-700"
+                }`}
+              />
+              {!nameCheck.valid && (
+                <p className="mt-1 text-[11.5px] text-red-600">
+                  {nameCheck.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="stat-label">University / School</label>
+              <input
+                type="text"
+                value={state.student.school}
+                maxLength={120}
+                onChange={(e) =>
+                  onUpdateStudent({
+                    school: sanitizeSubjectName(e.target.value),
+                  })
+                }
+                placeholder="Institution"
+                aria-invalid={!schoolCheck.valid}
+                className={`w-full mt-1 bg-transparent border-0 border-b transition-colors px-0 py-1.5 font-serif text-xl placeholder-ink-300 focus:outline-none print:border-none ${
+                  schoolCheck.valid
+                    ? "border-ink-100 focus:border-ink-700 text-ink-900"
+                    : "border-red-400 focus:border-red-600 text-red-700"
+                }`}
+              />
+              {!schoolCheck.valid && (
+                <p className="mt-1 text-[11.5px] text-red-600">
+                  {schoolCheck.message}
+                </p>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Table */}
       <div>
@@ -297,16 +335,37 @@ export function ReportCard({
             {gpaNote(gpa, state.forecast)}
           </p>
         </div>
-        <div className="flex items-center gap-2 no-print">
-          <button type="button" onClick={onReset} className="btn-ghost text-xs">
-            Reset
-          </button>
-          <button type="button" onClick={onAddSubject} className="btn-primary">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Add subject
-          </button>
+        <div className="flex flex-col items-end gap-1.5 no-print">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onReset} className="btn-ghost text-xs">
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={onAddSubject}
+              disabled={!canAddSubject}
+              title={
+                canAddSubject
+                  ? "Add a new subject"
+                  : `Finish the previous subject first: ${addSubjectBlockedReasons.join(", ")}`
+              }
+              className={`btn-primary ${
+                !canAddSubject
+                  ? "opacity-40 cursor-not-allowed hover:bg-ink-800"
+                  : ""
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Add subject
+            </button>
+          </div>
+          {!canAddSubject && (
+            <p className="text-[11px] text-amber-700 max-w-[14rem] text-right">
+              {addSubjectBlockedReasons.join(" · ")}
+            </p>
+          )}
         </div>
       </div>
 

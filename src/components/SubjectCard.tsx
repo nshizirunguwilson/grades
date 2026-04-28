@@ -6,7 +6,7 @@ import {
   FA_TARGET,
   SA_TARGET,
 } from "../calculations";
-import { sanitizeSubjectName } from "../validation";
+import { sanitizeSubjectName, validateSubjectName } from "../validation";
 import { GradeRow } from "./GradeRow";
 
 type Props = {
@@ -29,6 +29,7 @@ function newItem(type: "FA" | "SA"): GradeItem {
 
 export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
   const stats = computeSubjectStats(subject, forecast);
+  const nameCheck = validateSubjectName(subject.name);
 
   const updateItem = (id: string, patch: Partial<GradeItem>) => {
     onChange({
@@ -68,8 +69,18 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
               })
             }
             placeholder="Subject name"
-            className="w-full bg-transparent border-0 px-0 py-0 font-serif text-2xl sm:text-[28px] text-ink-900 placeholder-ink-300 focus:outline-none"
+            aria-invalid={!nameCheck.valid && subject.name.length > 0}
+            className={`w-full bg-transparent border-0 px-0 py-0 font-serif text-2xl sm:text-[28px] placeholder-ink-300 focus:outline-none ${
+              !nameCheck.valid && subject.name.length > 0
+                ? "text-red-700"
+                : "text-ink-900"
+            }`}
           />
+          {subject.name.length > 0 && !nameCheck.valid && (
+            <p className="mt-0.5 text-[11.5px] text-red-600">
+              {nameCheck.message}
+            </p>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-400">
             <span>{subject.items.length} item{subject.items.length === 1 ? "" : "s"}</span>
             <span className="text-ink-200">·</span>
@@ -161,27 +172,46 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
       </div>
 
       {/* Totals */}
-      <div className="mt-7 grid grid-cols-3 gap-5 pt-5 border-t border-ink-100">
-        <div>
-          <div className="stat-label">Total FA</div>
-          <div className="stat-value mt-1">
-            {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+      <div className="mt-7 pt-5 border-t border-ink-100">
+        <div className="grid grid-cols-3 gap-5">
+          <div>
+            <div className="stat-label">Total FA</div>
+            <div className="stat-value mt-1">
+              {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
+              <span className="text-ink-300 text-base font-sans">/100</span>
+            </div>
+          </div>
+          <div>
+            <div className="stat-label">Total SA</div>
+            <div className="stat-value mt-1">
+              {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
+              <span className="text-ink-300 text-base font-sans">/100</span>
+            </div>
+          </div>
+          <div>
+            <div className="stat-label">Overall</div>
+            <div className="stat-value mt-1">
+              {fmt(stats.overall, 2)}
+              <span className="text-ink-300 text-base font-sans">/100</span>
+            </div>
           </div>
         </div>
-        <div>
-          <div className="stat-label">Total SA</div>
-          <div className="stat-value mt-1">
-            {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+        <div className="mt-4 pt-3 border-t border-dashed border-ink-100 grid grid-cols-2 sm:grid-cols-3 gap-5">
+          <div>
+            <div className="stat-label text-ink-300">Weighted FA</div>
+            <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+              {fmt(stats.faTotal, 2)}
+              <span className="text-ink-300 text-sm font-sans">/60</span>
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="stat-label">Overall</div>
-          <div className="stat-value mt-1">
-            {fmt(stats.overall, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+          <div>
+            <div className="stat-label text-ink-300">Weighted SA</div>
+            <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+              {fmt(stats.saTotal, 2)}
+              <span className="text-ink-300 text-sm font-sans">/40</span>
+            </div>
           </div>
+          <div className="hidden sm:block" aria-hidden />
         </div>
       </div>
     </section>
