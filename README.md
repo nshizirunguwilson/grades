@@ -5,28 +5,27 @@ summative assessments, expressed as a GPA on a 5-point scale. Built for
 students who want to know exactly where they stand and project where
 they could land.
 
-```
-Cumulative GPA  3.28 / 5      ·  Good  ·  Generated April 28, 2026
-```
+![Report card with three subjects — Wilson Nshizirungu, African Leadership University, GPA band "Good"](docs/screenshots/01-report-card.png)
 
 ---
 
 ## Contents
 
 1. [Overview](#overview)
-2. [Features](#features)
-3. [Quick start](#quick-start)
-4. [How the math works](#how-the-math-works)
-5. [Using the app](#using-the-app)
+2. [Screenshots](#screenshots)
+3. [Features](#features)
+4. [Quick start](#quick-start)
+5. [How the math works](#how-the-math-works)
+6. [Using the app](#using-the-app)
    - [Subjects and grade items](#subjects-and-grade-items)
    - [What-if mode (forecast)](#what-if-mode-forecast)
    - [Report card and PDF export](#report-card-and-pdf-export)
    - [CSV export and import](#csv-export-and-import)
-6. [Validation rules](#validation-rules)
-7. [Auto-save and privacy](#auto-save-and-privacy)
-8. [Project structure](#project-structure)
-9. [Tech stack](#tech-stack)
-10. [Tips and FAQ](#tips-and-faq)
+7. [Validation rules](#validation-rules)
+8. [Auto-save and privacy](#auto-save-and-privacy)
+9. [Project structure](#project-structure)
+10. [Tech stack](#tech-stack)
+11. [Tips and FAQ](#tips-and-faq)
 
 ---
 
@@ -45,6 +44,53 @@ The interface is deliberately minimal — warm off-white background,
 deep ink-grey text, **Fraunces** for editorial display type and
 **Hanken Grotesk** for body. Everything is local: nothing is sent to a
 server, your data lives in your browser's `localStorage`.
+
+---
+
+## Screenshots
+
+### Subject card — formative, summative, weighted contributions
+
+The full life of one subject in a single card: per-item rows for each
+formative and summative assessment with FA/SA toggle, weight, and
+mark; live tally of how much weight is left or over; and the totals
+footer with `Total FA /100`, `Total SA /100`, `Overall /100` plus the
+raw `Weighted FA /60` and `Weighted SA /40` underneath. Overall sits
+on the right, vertically centred between the two rows.
+
+![Subject card detail with two-tier totals](docs/screenshots/03-subject-card.png)
+
+### What-if forecast — overlay hypothetical marks
+
+Toggle the projection mode on and an amber banner explains exactly
+what's happening. Every input becomes a what-if slot: type into one
+and the cell turns into an amber dashed pill, the value renders in
+italic amber, the rewind button (↺) appears, and the caption confirms
+*"What-if · overriding real mark **X**"*. Untouched cells show the
+real mark as a placeholder hint and a *"type to project"* caption —
+so you always know what you'd be replacing without opening anything
+extra. The header chip flips to **Projected Report** and the
+cumulative GPA label changes to **Projected Cumulative GPA**.
+
+![What-if mode with the amber banner and Projected Report header](docs/screenshots/04-whatif-on.png)
+![Subject card mid what-if — Final Exam overridden 84 → 95](docs/screenshots/05-whatif-subject.png)
+
+### Add-Subject gating — finish what you started
+
+You can't add another subject until the most recent one is "done" —
+named, with FA weights summing to exactly 60 and SA to exactly 40.
+The disabled button spells out the missing pieces verbatim, so there
+is never any guesswork.
+
+![Disabled "Finish previous subject" button with the exact reasons](docs/screenshots/06b-gating-button.png)
+
+### Mobile
+
+The layout collapses cleanly down to phone widths — no horizontal
+scroll, the report card stacks the controls, and the subject table
+keeps its three columns at narrow sizes.
+
+![Mobile viewport at 414px showing the stacked layout](docs/screenshots/07-mobile.png)
 
 ---
 
@@ -82,6 +128,17 @@ Other scripts:
 npm run build    # type-check + build to dist/
 npm run preview  # serve the production build
 ```
+
+To regenerate the README screenshots after a UI change, start the dev
+server in one shell and run the puppeteer-core driver in another:
+
+```bash
+npm run dev                     # shell 1 — leaves Vite running
+node scripts/screenshots.mjs    # shell 2 — writes 9 PNGs to docs/screenshots/
+```
+
+The driver expects Google Chrome at `/Applications/Google Chrome.app`
+(macOS); edit the `CHROME` constant for other platforms.
 
 ---
 
@@ -324,6 +381,10 @@ grades/
 ├── postcss.config.js
 ├── tsconfig.json
 ├── vite.config.ts
+├── docs/screenshots/               # README assets (regenerable)
+├── scripts/
+│   └── screenshots.mjs             # puppeteer-core driver: seeds the
+│                                   # app, walks 7 states, saves PNGs
 └── src/
     ├── main.tsx                    # React root
     ├── App.tsx                     # top-level state, layout, CSV handlers
