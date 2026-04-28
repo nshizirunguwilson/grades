@@ -1,4 +1,5 @@
-import type { Subject } from "../types";
+import { useRef } from "react";
+import type { AppState, Subject, StudentInfo } from "../types";
 import {
   computeSubjectStats,
   computeOverallGpa,
@@ -6,13 +7,18 @@ import {
   FA_TARGET,
   SA_TARGET,
 } from "../calculations";
+import { sanitizeSubjectName } from "../validation";
+import { SavedIndicator } from "./SavedIndicator";
 
 type Props = {
-  subjects: Subject[];
-  forecast: boolean;
+  state: AppState;
+  onUpdateStudent: (patch: Partial<StudentInfo>) => void;
   onToggleForecast: () => void;
   onAddSubject: () => void;
   onReset: () => void;
+  onExportCsv: () => void;
+  onImportCsv: (file: File) => void;
+  lastSavedAt: number | null;
 };
 
 function gpaNote(gpa: number | null, forecast: boolean): string {
@@ -28,7 +34,10 @@ function gpaNote(gpa: number | null, forecast: boolean): string {
   if (gpa >= 3.0)
     return prefix + "Solid footing. Trim the weaker subjects to lift the average.";
   if (gpa >= 2.0)
-    return prefix + "You're passing — but there is real room to grow. Identify the subjects pulling you down.";
+    return (
+      prefix +
+      "You're passing — but there is real room to grow. Identify the subjects pulling you down."
+    );
   return prefix + "Time to regroup. Talk to your tutors and rebuild your study plan.";
 }
 
@@ -42,20 +51,8 @@ function gpaBand(gpa: number | null): string {
   return "Needs Improvement";
 }
 
-export function ReportCard({
-  subjects,
-  forecast,
-  onToggleForecast,
-  onAddSubject,
-  onReset,
-}: Props) {
-  const today = new Date().toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
-  const rows = subjects.map((s) => {
+function buildRows(subjects: Subject[], forecast: boolean) {
+  return subjects.map((s) => {
     const stats = computeSubjectStats(s, forecast);
     return {
       id: s.id,
@@ -66,78 +63,156 @@ export function ReportCard({
       hasAny: stats.hasAnyValue,
     };
   });
+}
 
-  const { gpa, counted } = computeOverallGpa(subjects, forecast);
-  const total = subjects.length;
+export function ReportCard({
+  state,
+  onUpdateStudent,
+  onToggleForecast,
+  onAddSubject,
+  onReset,
+  onExportCsv,
+  onImportCsv,
+  lastSavedAt,
+}: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const today = new Date().toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  const rows = buildRows(state.subjects, state.forecast);
+  const { gpa, counted } = computeOverallGpa(state.subjects, state.forecast);
+  const total = state.subjects.length;
+
+  const handleImportClick = () => fileRef.current?.click();
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onImportCsv(file);
+    e.target.value = ""; // allow re-importing same file
+  };
 
   return (
     <article className="card p-6 sm:p-9 mb-8 report-card-print">
-      <header className="flex items-start justify-between gap-4 mb-7 flex-wrap">
+      {/* Top row: title block + actions */}
+      <header className="flex items-start justify-between gap-4 mb-6 flex-wrap">
         <div>
           <p className="stat-label mb-1.5">
-            {forecast ? "Projected report" : "Report card"}
+            {state.forecast ? "Projected report" : "Report card"}
           </p>
           <h2 className="font-serif text-3xl sm:text-[40px] text-ink-900 leading-[1.05] tracking-tight">
             Academic Summary
             <span className="italic text-ink-400">.</span>
           </h2>
-          <p className="mt-2.5 text-[13px] text-ink-500">
-            Generated {today}
-            <span className="text-ink-200"> · </span>
-            {counted} of {total} subject{total === 1 ? "" : "s"} with marks recorded
-          </p>
+          <div className="mt-2.5 flex items-center gap-3 flex-wrap text-[13px] text-ink-500">
+            <span>Generated {today}</span>
+            <span className="text-ink-200">·</span>
+            <span>
+              {counted} of {total} subject{total === 1 ? "" : "s"} with marks
+            </span>
+            <span className="text-ink-200 hidden sm:inline">·</span>
+            <SavedIndicator lastSavedAt={lastSavedAt} />
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap no-print">
           <button
             type="button"
             onClick={onToggleForecast}
             className={`btn ${
-              forecast
-                ? "bg-ink-800 text-ink-50 hover:bg-ink-700"
+              state.forecast
+                ? "bg-amber-900 text-amber-50 hover:bg-amber-950"
                 : "btn-outline"
             }`}
-            aria-pressed={forecast}
+            aria-pressed={state.forecast}
             title="Preview your GPA with hypothetical marks"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 12c3-7 15-7 18 0" />
               <circle cx="12" cy="12" r="2" />
             </svg>
-            What-if {forecast ? "on" : "off"}
+            What-if {state.forecast ? "on" : "off"}
           </button>
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className="btn-outline"
+              title="Download a spreadsheet of your grades (opens in Excel & Sheets)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleImportClick}
+              className="btn-outline"
+              title="Replace your data with a CSV file"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              Import
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={handleFile}
+            />
+          </div>
           <button
             type="button"
             onClick={() => window.print()}
             className="btn-outline"
-            title="Save your report as PDF"
+            title="Save your report as PDF (uses your browser's Print dialog)"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
             </svg>
-            Download PDF
+            PDF
           </button>
         </div>
       </header>
+
+      {/* Student / school */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 pb-6 mb-6 border-b border-ink-200">
+        <div>
+          <label className="stat-label">Student</label>
+          <input
+            type="text"
+            value={state.student.fullName}
+            maxLength={120}
+            onChange={(e) =>
+              onUpdateStudent({ fullName: sanitizeSubjectName(e.target.value) })
+            }
+            placeholder="Your full name"
+            className="w-full mt-1 bg-transparent border-0 border-b border-ink-100 focus:border-ink-700 transition-colors px-0 py-1.5 font-serif text-xl text-ink-900 placeholder-ink-300 focus:outline-none print:border-none"
+          />
+        </div>
+        <div>
+          <label className="stat-label">University / School</label>
+          <input
+            type="text"
+            value={state.student.school}
+            maxLength={120}
+            onChange={(e) =>
+              onUpdateStudent({ school: sanitizeSubjectName(e.target.value) })
+            }
+            placeholder="Institution"
+            className="w-full mt-1 bg-transparent border-0 border-b border-ink-100 focus:border-ink-700 transition-colors px-0 py-1.5 font-serif text-xl text-ink-900 placeholder-ink-300 focus:outline-none print:border-none"
+          />
+        </div>
+      </div>
 
       {/* Table */}
       <div>
@@ -208,7 +283,7 @@ export function ReportCard({
         <div className="min-w-0">
           <div className="flex items-baseline gap-3 flex-wrap">
             <div className="stat-label">
-              {forecast ? "Projected cumulative GPA" : "Cumulative GPA"}
+              {state.forecast ? "Projected cumulative GPA" : "Cumulative GPA"}
             </div>
             <span className="chip bg-ink-100 text-ink-600">{gpaBand(gpa)}</span>
           </div>
@@ -219,28 +294,15 @@ export function ReportCard({
             <span className="text-ink-300 font-sans text-lg">/5</span>
           </div>
           <p className="mt-3 max-w-lg font-serif italic text-[15px] text-ink-600 leading-relaxed">
-            {gpaNote(gpa, forecast)}
+            {gpaNote(gpa, state.forecast)}
           </p>
         </div>
         <div className="flex items-center gap-2 no-print">
-          <button
-            type="button"
-            onClick={onReset}
-            className="btn-ghost text-xs"
-          >
+          <button type="button" onClick={onReset} className="btn-ghost text-xs">
             Reset
           </button>
           <button type="button" onClick={onAddSubject} className="btn-primary">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
             Add subject
@@ -248,13 +310,13 @@ export function ReportCard({
         </div>
       </div>
 
-      {/* Print-only signature line */}
+      {/* Print-only methodology */}
       <div className="hidden print:block mt-10 pt-6 border-t border-ink-200 text-[11px] text-ink-400 leading-relaxed">
         <p>
-          <span className="font-medium text-ink-600">Methodology.</span>{" "}
-          Each subject is graded over Formative Assessments (FA, weighted to 60
-          of 100) and Summative Assessments (SA, weighted to 40 of 100). FA and
-          SA columns are normalised to /100 to read like school marks. Overall =
+          <span className="font-medium text-ink-600">Methodology.</span> Each
+          subject is graded over Formative Assessments (FA, weighted to 60 of
+          100) and Summative Assessments (SA, weighted to 40 of 100). FA and SA
+          columns are normalised to /100 to read like school marks. Overall =
           ΣFA + ΣSA. GPA per subject = Overall ÷ 20 on a five-point linear
           scale. Cumulative GPA = arithmetic mean of subject GPAs across
           subjects with at least one mark recorded.

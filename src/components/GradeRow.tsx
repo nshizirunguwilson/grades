@@ -1,5 +1,10 @@
 import type { GradeItem } from "../types";
 import { NumberInput } from "./NumberInput";
+import {
+  sanitizeItemName,
+  clampWeight,
+  clampValue,
+} from "../validation";
 
 type Props = {
   item: GradeItem;
@@ -10,6 +15,11 @@ type Props = {
 
 export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
   const isFA = item.type === "FA";
+  const weightMax = isFA ? 60 : 40;
+  const weightOver = item.weight != null && item.weight > weightMax;
+  const valueOver =
+    item.value != null && (item.value < 0 || item.value > 100);
+
   return (
     <div className="grid grid-cols-12 gap-3 items-center py-2.5 group">
       <div className="col-span-12 sm:col-span-5">
@@ -18,7 +28,10 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
           className="field text-[15px]"
           placeholder="Assessment name (e.g. Quiz 1, Midterm)"
           value={item.name}
-          onChange={(e) => onChange({ name: e.target.value })}
+          maxLength={80}
+          onChange={(e) =>
+            onChange({ name: sanitizeItemName(e.target.value) })
+          }
         />
       </div>
 
@@ -26,7 +39,12 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
         <div className="inline-flex bg-ink-100 rounded-md p-0.5 text-[12px] font-semibold">
           <button
             type="button"
-            onClick={() => onChange({ type: "FA" })}
+            onClick={() =>
+              onChange({
+                type: "FA",
+                weight: clampWeight(item.weight, "FA"),
+              })
+            }
             className={`px-2.5 py-1 rounded transition-colors ${
               isFA ? "bg-white text-ink-900 shadow-soft" : "text-ink-500"
             }`}
@@ -36,7 +54,12 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
           </button>
           <button
             type="button"
-            onClick={() => onChange({ type: "SA" })}
+            onClick={() =>
+              onChange({
+                type: "SA",
+                weight: clampWeight(item.weight, "SA"),
+              })
+            }
             className={`px-2.5 py-1 rounded transition-colors ${
               !isFA ? "bg-white text-ink-900 shadow-soft" : "text-ink-500"
             }`}
@@ -52,15 +75,20 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
           <NumberInput
             ariaLabel="Weight"
             value={item.weight}
-            onChange={(v) => onChange({ weight: v })}
+            onChange={(v) => onChange({ weight: clampWeight(v, item.type) })}
             placeholder="0"
             min={0}
-            max={isFA ? 60 : 40}
+            max={weightMax}
             step={0.5}
-            className="field text-[15px] w-full"
+            className={`field text-[15px] w-full ${
+              weightOver ? "text-red-600" : ""
+            }`}
           />
           <span className="text-ink-300 text-xs">/100</span>
         </div>
+        {weightOver && (
+          <p className="mt-0.5 text-[10.5px] text-red-600">Max {weightMax}</p>
+        )}
       </div>
 
       <div className="col-span-3 sm:col-span-2">
@@ -69,14 +97,17 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
             ariaLabel="Mark"
             value={forecast && item.value == null ? item.whatIf : item.value}
             onChange={(v) => {
-              if (forecast && item.value == null) onChange({ whatIf: v });
-              else onChange({ value: v, whatIf: null });
+              const safe = clampValue(v);
+              if (forecast && item.value == null) onChange({ whatIf: safe });
+              else onChange({ value: safe, whatIf: null });
             }}
             placeholder="—"
             min={0}
             max={100}
             step={0.5}
             className={`field text-[15px] w-full ${
+              valueOver ? "text-red-600" : ""
+            } ${
               forecast && item.value == null && item.whatIf != null
                 ? "text-ink-500 italic"
                 : ""

@@ -15,7 +15,13 @@ export type Subject = {
   items: GradeItem[];
 };
 
+export type StudentInfo = {
+  fullName: string;
+  school: string;
+};
+
 export type AppState = {
+  student: StudentInfo;
   subjects: Subject[];
   forecast: boolean;
 };

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import type { AppState, Subject } from "./types";
-import { loadState, saveState, uid } from "./storage";
+import type { AppState, Subject, StudentInfo } from "./types";
+import { loadState, saveState, uid, blankStudent } from "./storage";
+import { exportToCsv, downloadCsv, importFromCsv } from "./csv";
 import { SubjectCard } from "./components/SubjectCard";
 import { ReportCard } from "./components/ReportCard";
+import { WhatIfBanner } from "./components/WhatIfBanner";
 
 const sample = (): Subject => ({
   id: uid(),
@@ -22,16 +24,36 @@ const blankSubject = (): Subject => ({
   items: [],
 });
 
+const initial = (): AppState => ({
+  student: blankStudent(),
+  subjects: [sample()],
+  forecast: false,
+});
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => {
     const saved = loadState();
-    if (saved && saved.subjects.length > 0) return saved;
-    return { subjects: [sample()], forecast: false };
+    if (saved && (saved.subjects.length > 0 || saved.student.fullName))
+      return saved;
+    return initial();
   });
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [importMessage, setImportMessage] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     saveState(state);
+    setLastSavedAt(Date.now());
   }, [state]);
+
+  // auto-dismiss import banner
+  useEffect(() => {
+    if (!importMessage) return;
+    const id = setTimeout(() => setImportMessage(null), 6000);
+    return () => clearTimeout(id);
+  }, [importMessage]);
 
   const updateSubject = (next: Subject) => {
     setState((s) => ({
@@ -56,8 +78,66 @@ export default function App() {
   };
 
   const clearAll = () => {
-    if (!confirm("Remove all subjects and grades?")) return;
-    setState({ subjects: [blankSubject()], forecast: false });
+    if (!confirm("Remove all subjects and grades? Your name and school will be kept."))
+      return;
+    setState((s) => ({ ...s, subjects: [blankSubject()], forecast: false }));
+  };
+
+  const updateStudent = (patch: Partial<StudentInfo>) => {
+    setState((s) => ({ ...s, student: { ...s.student, ...patch } }));
+  };
+
+  const handleExport = () => {
+    const csv = exportToCsv(state);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const stem =
+      state.student.fullName?.trim().replace(/\s+/g, "_").toLowerCase() ||
+      "grades";
+    downloadCsv(`${stem}_${stamp}.csv`, csv);
+  };
+
+  const handleImport = async (file: File) => {
+    try {
+      const text = await file.text();
+      const result = importFromCsv(text);
+      if (!result.ok || !result.state) {
+        setImportMessage({
+          tone: "error",
+          text:
+            result.errors[0] ??
+            "Couldn't read that file. Expected columns: Student, School, Subject, Item, Type, Weight, Value.",
+        });
+        return;
+      }
+      const proceed = confirm(
+        `Replace your current data with ${result.state.subjects.length} subject(s) and ${result.rowsImported} grade item(s) from "${file.name}"?`,
+      );
+      if (!proceed) return;
+      setState({
+        student: {
+          fullName: result.state.student.fullName || state.student.fullName,
+          school: result.state.student.school || state.student.school,
+        },
+        subjects:
+          result.state.subjects.length > 0
+            ? result.state.subjects
+            : [blankSubject()],
+        forecast: false,
+      });
+      const notes =
+        result.errors.length > 0
+          ? ` (${result.errors.length} row${result.errors.length === 1 ? "" : "s"} skipped)`
+          : "";
+      setImportMessage({
+        tone: "ok",
+        text: `Imported ${result.rowsImported} item(s) across ${result.state.subjects.length} subject(s)${notes}.`,
+      });
+    } catch (err) {
+      setImportMessage({
+        tone: "error",
+        text: "Failed to read file. Make sure it's a valid CSV.",
+      });
+    }
   };
 
   return (
@@ -74,13 +154,33 @@ export default function App() {
           </p>
         </header>
 
-        {/* Report card (top) */}
+        {/* Import status */}
+        {importMessage && (
+          <div
+            className={`no-print mb-6 rounded-xl border px-5 py-3.5 text-[13.5px] ${
+              importMessage.tone === "ok"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : "border-red-300 bg-red-50 text-red-900"
+            }`}
+            role="status"
+          >
+            {importMessage.text}
+          </div>
+        )}
+
+        {/* What-if explainer / status */}
+        <WhatIfBanner forecast={state.forecast} onToggle={toggleForecast} />
+
+        {/* Report card */}
         <ReportCard
-          subjects={state.subjects}
-          forecast={state.forecast}
+          state={state}
+          onUpdateStudent={updateStudent}
           onToggleForecast={toggleForecast}
           onAddSubject={addSubject}
           onReset={clearAll}
+          onExportCsv={handleExport}
+          onImportCsv={handleImport}
+          lastSavedAt={lastSavedAt}
         />
 
         {/* Subjects */}
@@ -130,7 +230,10 @@ export default function App() {
             Overall = ΣFA + ΣSA, both weighted by mark/100. GPA = Overall ÷ 20 (linear).
             Cumulative GPA = average of subject GPAs across subjects with marks.
           </p>
-          <p>What-if mode previews empty marks without overwriting them. Data is saved locally in your browser.</p>
+          <p>
+            Auto-saves to your browser on every change. Export a CSV to back up
+            or share with friends; importing replaces your current data.
+          </p>
         </footer>
       </div>
     </div>

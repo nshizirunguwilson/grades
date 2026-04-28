@@ -6,6 +6,7 @@ import {
   FA_TARGET,
   SA_TARGET,
 } from "../calculations";
+import { sanitizeSubjectName } from "../validation";
 import { GradeRow } from "./GradeRow";
 
 type Props = {
@@ -59,7 +60,13 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           <input
             type="text"
             value={subject.name}
-            onChange={(e) => onChange({ ...subject, name: e.target.value })}
+            maxLength={120}
+            onChange={(e) =>
+              onChange({
+                ...subject,
+                name: sanitizeSubjectName(e.target.value),
+              })
+            }
             placeholder="Subject name"
             className="w-full bg-transparent border-0 px-0 py-0 font-serif text-2xl sm:text-[28px] text-ink-900 placeholder-ink-300 focus:outline-none"
           />
