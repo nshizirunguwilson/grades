@@ -154,7 +154,7 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
       </div>
 
       {/* Totals */}
-      <div className="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-5 pt-5 border-t border-ink-100">
+      <div className="mt-7 grid grid-cols-3 gap-5 pt-5 border-t border-ink-100">
         <div>
           <div className="stat-label">Total FA</div>
           <div className="stat-value mt-1">
@@ -174,13 +174,6 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           <div className="stat-value mt-1">
             {fmt(stats.overall, 1)}
             <span className="text-ink-300 text-base font-sans">/100</span>
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">GPA</div>
-          <div className="stat-value mt-1 text-ink-900">
-            {fmt(stats.gpa, 2)}
-            <span className="text-ink-300 text-base font-sans">/5</span>
           </div>
         </div>
       </div>
