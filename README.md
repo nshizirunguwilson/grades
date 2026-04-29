@@ -19,8 +19,15 @@ they could land.
 6. [Using the app](#using-the-app)
    - [Subjects and grade items](#subjects-and-grade-items)
    - [What-if mode (forecast)](#what-if-mode-forecast)
-   - [Report card and PDF export](#report-card-and-pdf-export)
-   - [CSV export and import](#csv-export-and-import)
+   - [Reverse what-if — "what do I need?"](#reverse-what-if--what-do-i-need)
+   - [Show the math](#show-the-math-1)
+   - [Undo / redo](#undo--redo)
+   - [Drag to reorder subjects](#drag-to-reorder-subjects)
+   - [Dark mode and themes](#dark-mode-and-themes)
+   - [Report card, Transcript, and PDF export](#report-card-transcript-and-pdf-export)
+   - [CSV export, import, merge, and diff](#csv-export-import-merge-and-diff)
+   - [Encrypted shareable link](#encrypted-shareable-link)
+   - [Install as a PWA / offline use](#install-as-a-pwa--offline-use)
 7. [Validation rules](#validation-rules)
 8. [Auto-save and privacy](#auto-save-and-privacy)
 9. [Project structure](#project-structure)
@@ -84,6 +91,32 @@ is never any guesswork.
 
 ![Disabled "Finish previous subject" button with the exact reasons](docs/screenshots/06b-gating-button.png)
 
+### Reverse what-if — "what do I need?"
+
+Pick a target — either cumulative GPA or a single subject's overall —
+and the dialog computes the uniform mark you need on each remaining
+empty assessment to reach it. Three outcome states: **already there**
+(green, with current vs. target), **just out of reach** (amber, with
+the maximum achievable), or the actual number you need.
+
+![Reverse what-if — needs 27.40/100 on each remaining empty assessment to hit GPA 4.0](docs/screenshots/09-reverse-whatif.png)
+
+### Show the math
+
+Toggle **Math** in the header and every total reveals its formula
+inline — Weighted FA, Weighted SA, the /100 normalisations, Overall,
+GPA. Educational, trust-building, easy to verify against a calculator.
+
+![Show-the-math expansion under a subject card revealing all formulas](docs/screenshots/10-show-math.png)
+
+### Dark mode
+
+Auto-follows your system preference; click the theme toggle to lock
+to Light or Dark explicitly. The print/PDF export always uses the
+light theme regardless of your screen choice.
+
+![Dark mode at desktop width](docs/screenshots/11-dark-mode.png)
+
 ### Mobile
 
 The layout collapses cleanly down to phone widths — no horizontal
@@ -91,6 +124,7 @@ scroll, the report card stacks the controls, and the subject table
 keeps its three columns at narrow sizes.
 
 ![Mobile viewport at 414px showing the stacked layout](docs/screenshots/07-mobile.png)
+![Mobile in dark mode](docs/screenshots/12-mobile-dark.png)
 
 ---
 
@@ -101,15 +135,25 @@ keeps its three columns at narrow sizes.
 | **Multiple subjects** | Add as many subjects as you need; each holds its own list of FA and SA items |
 | **Per-item weights** | Items within FA must total 60; items within SA must total 40. Live tallies tell you how much weight is left or by how much you're over |
 | **Auto-save** | Every keystroke is persisted to `localStorage`. A live "Saved Xs ago" indicator shows the most recent write |
+| **Undo / Redo** | Press ⌘Z / Ctrl+Z to walk back through edits, ⌘⇧Z / Ctrl+Y to redo. 50-step history with rapid-typing coalesced into single entries |
 | **What-if forecast** | Toggle a projection mode and overlay hypothetical marks on top of real ones — your real grades never change |
+| **Reverse what-if** | "What do I need?" — pick a target GPA or subject overall and the app solves for the uniform mark you need on remaining empty assessments. Three states: already-there, achievable, or out-of-reach with the max shown |
 | **One-click rewind** | A ↺ button per row clears the what-if and restores the underlying real mark |
+| **Show the math** | Toggle the **Math** button to reveal the exact formulas behind every total — Weighted FA, Weighted SA, /100 normalisations, Overall, GPA per subject, cumulative GPA |
+| **Drag-to-reorder** | Each subject card has a drag handle. Reorder via mouse, touch, or keyboard (powered by `@dnd-kit`) |
+| **Encrypted shareable link** | Generate a read-only URL with your data encrypted via AES-GCM-256. The key lives in the URL fragment — never sent to a server. Recipients open the link and see a decrypted, view-only report |
+| **Dark mode** | Auto-follows your system; click the theme toggle to lock Auto / Light / Dark. Saved per-browser. Print always uses the light theme |
+| **PWA / installable** | Manifest + service worker. Install to your dock/home screen; works offline once first loaded |
 | **Report card** | A formal table at the top: Subject · Formative /100 · Summative /100 · Overall /100, plus the cumulative GPA with a verdict band (Excellent → Needs Improvement) and an italic note that adapts to your performance |
-| **PDF export** | Print directly to PDF via the browser's native dialog — only the report card prints, with a methodology footer |
-| **CSV export & import** | Round-trip your full data as CSV (UTF-8 + BOM), Excel- and Sheets-compatible. Import replaces your current data after a confirmation prompt |
-| **Strict input validation** | All names are sanitised (control chars stripped, whitespace collapsed, length capped); numbers are clamped (weights to 0–60 / 0–40, marks to 0–100). Names are validated against permissive Unicode patterns and surface inline error messages |
+| **Two PDF themes** | Choose **Report** for the casual editorial feel or **Transcript** for a formal "Transcript of Records" — centred title, double-rule header, course table with letter grades, signature lines, methodology footer |
+| **CSV export & import** | Round-trip your full data as CSV (UTF-8 + BOM), Excel- and Sheets-compatible |
+| **Merge or replace import** | When importing, choose between **Merge** (add new subjects/items, overwrite matching ones) or **Replace all**. Either way you preview a full diff before committing |
+| **Diff before import** | A modal shows what will change — subjects added/changed/removed, item-level changes (`weight 10 → 15`, `mark 78 → 82`) — and confirms before any state is touched |
+| **Strict input validation** | All names sanitised (control chars stripped, whitespace collapsed, length capped); numbers clamped (weights to 0–60 / 0–40, marks to 0–100). Names validated against permissive Unicode patterns; inline error messages |
 | **Add-Subject gating** | You can't add a new subject until the previous one has a name plus FA = 60 and SA = 40 — the disabled button explains exactly what's missing |
 | **Bottom Add-Subject** | A duplicate "Add another subject" button at the foot of the list, so you don't scroll back up after subject six |
-| **Clean print stylesheet** | Everything except the report card is hidden when printing; methodology footer included for context |
+| **Dismissable banners** | Once you know what What-if mode does, dismiss the explainer with × — choice persists across sessions |
+| **Clean print stylesheet** | Everything except the report card / transcript is hidden when printing; methodology footer included for context |
 
 ---
 

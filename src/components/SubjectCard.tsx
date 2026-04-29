@@ -290,8 +290,10 @@ export function SubjectCard({
           <p className="stat-label font-sans !text-[10.5px] mb-1.5">
             Show the math
           </p>
-          <p>{faExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.faTotal, 2)}</span></p>
-          <p>{saExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.saTotal, 2)}</span></p>
+          <p>{faExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.faTotal, 2)}</span> /60</p>
+          <p>{saExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.saTotal, 2)}</span> /40</p>
+          <p>Total FA /100 = Weighted FA × 100 ÷ 60 = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt((stats.faTotal * 100) / FA_TARGET, 2)}</span></p>
+          <p>Total SA /100 = Weighted SA × 100 ÷ 40 = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt((stats.saTotal * 100) / SA_TARGET, 2)}</span></p>
           <p>{explainOverall(stats.faTotal, stats.saTotal)}</p>
           <p>{explainGpa(stats.overall)}</p>
         </div>

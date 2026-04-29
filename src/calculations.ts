@@ -113,19 +113,19 @@ export function explainSectionTotal(
     const v = forecastValues?.[(i as { id?: string }).id ?? ""] ?? i.value;
     return v != null && (i.weight ?? 0) > 0;
   });
-  if (live.length === 0) return `Total ${type} = 0`;
+  if (live.length === 0) return `Weighted ${type} = 0`;
   const parts = live.map((i) => {
     const v = forecastValues?.[(i as { id?: string }).id ?? ""] ?? i.value!;
     return `${v}×${i.weight}`;
   });
-  return `Total ${type} = (${parts.join(" + ")}) / 100`;
+  return `Weighted ${type} = (${parts.join(" + ")}) / 100`;
 }
 
 export function explainOverall(
   faTotal: number,
   saTotal: number,
 ): string {
-  return `Overall = ${fmt(faTotal, 2)} + ${fmt(saTotal, 2)} = ${fmt(faTotal + saTotal, 2)}`;
+  return `Overall = Weighted FA + Weighted SA = ${fmt(faTotal, 2)} + ${fmt(saTotal, 2)} = ${fmt(faTotal + saTotal, 2)}`;
 }
 
 export function explainGpa(overall: number): string {
