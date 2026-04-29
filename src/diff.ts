@@ -169,6 +169,9 @@ export function mergeStates(
     },
     subjects: current.subjects.map((s) => ({ ...s, items: [...s.items] })),
     forecast: current.forecast,
+    showMath: current.showMath,
+    printTheme: current.printTheme,
+    whatIfBannerDismissed: current.whatIfBannerDismissed,
   };
 
   for (const incoming of imported.subjects) {

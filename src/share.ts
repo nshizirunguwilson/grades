@@ -28,13 +28,23 @@ async function exportKey(key: CryptoKey): Promise<Uint8Array> {
 }
 
 async function importKey(raw: Uint8Array): Promise<CryptoKey> {
+  // Copy into a fresh ArrayBuffer to satisfy newer TS BufferSource
+  // overloads which dislike `Uint8Array<ArrayBufferLike>`.
+  const buf = new ArrayBuffer(raw.byteLength);
+  new Uint8Array(buf).set(raw);
   return crypto.subtle.importKey(
     "raw",
-    raw,
+    buf,
     { name: "AES-GCM" },
     false,
     ["encrypt", "decrypt"],
   );
+}
+
+function copyToBuffer(u8: Uint8Array): ArrayBuffer {
+  const buf = new ArrayBuffer(u8.byteLength);
+  new Uint8Array(buf).set(u8);
+  return buf;
 }
 
 /**
@@ -76,7 +86,11 @@ export async function decryptShare(fragment: string): Promise<AppState | null> {
     const rawKey = b64UrlToBytes(keyB64);
     const key = await importKey(rawKey);
     const plaintext = new Uint8Array(
-      await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher),
+      await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: copyToBuffer(iv) },
+        key,
+        copyToBuffer(cipher),
+      ),
     );
     const dec = new TextDecoder();
     const obj = JSON.parse(dec.decode(plaintext));
