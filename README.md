@@ -285,7 +285,76 @@ This is the projection feature.
 > empties the hypothetical — it does not pop the real value back into
 > the field.
 
-### Report card and PDF export
+### Reverse what-if — "what do I need?"
+
+This is the inverse of forecast: you have a goal in mind and want
+the app to tell you the score required to reach it.
+
+1. Click **What do I need?** in the report card header.
+2. Pick a target — **Cumulative GPA** (across all subjects) or **One
+   subject** (an overall /100).
+3. Enter your target value.
+4. The app solves for the uniform mark you'd need on every remaining
+   empty assessment, and shows one of three states:
+   - **You're already there.** Your current value is past the target.
+   - **You need 27.40 / 100** on each of the *N* remaining empty
+     assessments (with a footnote explaining the uniformity assumption).
+   - **Just out of reach.** Even scoring 100 on every empty item, the
+     maximum you can reach is *X*.
+5. The model assumes every empty assessment scores the same — if
+   you'd score differently across them, the average just has to land
+   on the number shown. Cumulative-GPA mode uses a 60-iteration
+   bisection over [0, 100] because the function is monotonic but
+   piecewise.
+
+### Show the math
+
+Toggle **Math** in the report card header. Every total reveals its
+formula inline:
+
+```
+Weighted FA = (88×10 + 92×20 + 85×30) / 100 = 52.70 / 60
+Weighted SA = (78×15 + 84×25) / 100 = 32.70 / 40
+Total FA /100 = Weighted FA × 100 ÷ 60 = 87.83
+Total SA /100 = Weighted SA × 100 ÷ 40 = 81.75
+Overall = Weighted FA + Weighted SA = 52.70 + 32.70 = 85.40
+GPA = 85.40 ÷ 20 = 4.27
+```
+
+Plus, on the cumulative GPA, the average of the constituent subject
+GPAs. Educational, trust-building, and — usefully — easy to verify
+against a calculator.
+
+### Undo / Redo
+
+- **⌘Z** (macOS) or **Ctrl+Z** (Windows/Linux) — undo
+- **⌘⇧Z** (macOS) or **Ctrl+Y** / **Ctrl+Shift+Z** (Windows/Linux) — redo
+- Or click the curved-arrow buttons in the top-right of the page.
+- The history holds the last 50 commits. Rapid typing within 600 ms
+  is coalesced into a single entry, so a single Cmd-Z reverts a whole
+  word, not one keystroke at a time.
+- The shortcut is suppressed inside text inputs so the browser's
+  native text-undo still works for the field you're editing.
+
+### Drag to reorder subjects
+
+A six-dot drag handle sits in the top-left of every subject card.
+Hold and drag to reorder the list. Powered by `@dnd-kit` so it works
+with mouse, touch, and the keyboard (Tab to the handle, Space to grab,
+arrow keys to move, Space again to drop).
+
+### Dark mode and themes
+
+The theme button cycles through three modes:
+- **Auto** (default) — follows your operating system's preference
+  and live-updates if you switch settings while the app is open.
+- **Light** — locks to the warm off-white surface.
+- **Dark** — deep ink palette, same hierarchy.
+
+The print/PDF export always uses the light theme regardless. Saved
+per-browser as `grades:theme`.
+
+### Report card, Transcript, and PDF export
 
 The card at the top of the page is your formal summary:
 
@@ -299,6 +368,14 @@ The card at the top of the page is your formal summary:
 - **Cumulative GPA** in large display type with a band chip and an
   italic, performance-aware note.
 
+Pick a print theme from the small dropdown next to the **PDF** button:
+- **Report** — the editorial card style you see on screen.
+- **Transcript** — a formal "Transcript of Records": centred
+  uppercase title with a double-rule under it, two-column
+  Student/Institution block, full table with FA/SA/Overall/GPA/Letter
+  columns, totals row in serif numerals, signature lines at the foot,
+  and a methodology paragraph.
+
 Click **PDF** to open your browser's print dialog. To get a clean
 export:
 
@@ -307,11 +384,10 @@ export:
    removes the auto-injected URL/timestamp/page-number row that
    browsers add by default. (The app already suppresses CSS-injected
    page headers; the dialog header is browser-controlled.)
-3. Save. Only the report card is included; the rest of the UI is
-   hidden. A methodology paragraph is added at the bottom of the PDF
-   only.
+3. Save. Only the chosen theme is included; the rest of the UI is
+   hidden.
 
-### CSV export and import
+### CSV export, import, merge, and diff
 
 **Export** (Excel- and Sheets-compatible):
 
@@ -339,14 +415,62 @@ Student, School, Subject, Item, Type, Weight, Value
 1. Click **Import** in the report card header.
 2. Select a CSV file. The parser handles RFC4180-style quoting and
    CRLF/LF line endings.
-3. The app **summarises what it found** and asks whether to **replace**
-   your current data. Click OK to commit, Cancel to abort.
-4. A status banner reports successes and any per-row errors
+3. The **Review import** dialog opens with a full diff:
+   - Pick a strategy: **Merge** (default — add new subjects/items,
+     overwrite matches by name) or **Replace all** (wipe and import).
+   - A summary strip shows how many subjects/items will be added,
+     changed, or removed.
+   - Each subject expands to show item-level changes
+     (`weight 10 → 15`, `mark 78 → 82`, `type FA → SA`).
+4. Click **Merge data** or **Replace data** to commit, or **Cancel**.
+5. A status banner reports outcomes and any per-row errors
    (e.g. *"Row 5: Type must be FA or SA"*) and auto-dismisses after
    six seconds.
 
-> Import replaces all current subjects. Your name and school are kept
-> if the import file leaves them blank.
+Subject and item matching uses **case-insensitive trimmed names**, so
+a re-imported file doesn't read as "remove + add" because of
+whitespace. Your name/school are only updated if the import provides
+non-empty values.
+
+### Encrypted shareable link
+
+Click **Share** to generate a read-only URL containing your full
+report:
+
+1. The app encrypts your state with a fresh AES-GCM-256 key generated
+   in your browser.
+2. The IV, ciphertext, and key are base64url-encoded and concatenated
+   into the URL fragment (the bit after `#`).
+3. The fragment **never leaves the browser** — fragments aren't sent
+   to servers in any HTTP request — so your data is opaque to anyone
+   on the network and to the host serving the app.
+4. Recipients open the URL; their browser decrypts locally and shows
+   a read-only view with the same editorial styling.
+5. From the read-only view, the recipient can click **Open my own
+   report** to return to the editable app — their own data is
+   preserved untouched in their browser.
+
+The link is as private as you make it. Anyone with the URL can
+decrypt; treat it like a private link to a Google Doc — share it
+with people you trust.
+
+### Install as a PWA / offline use
+
+The app ships with a Web App Manifest and a service worker. After
+your first visit:
+
+1. **Install** — most browsers offer "Add to Home Screen" or
+   "Install app" in the address bar / menu. The app then opens in its
+   own window with no browser chrome and gets a real app icon.
+2. **Offline** — the service worker caches the HTML shell and
+   hashed assets. Returning to the app without a connection still
+   loads everything; only Google Fonts may fall back to system fonts.
+3. **Updates** — bumping `CACHE_VERSION` in `public/sw.js` evicts
+   the old cache so users pick up the next build.
+
+The service worker is **only registered in production builds** —
+during `npm run dev` it's intentionally disabled to avoid stale
+shells while iterating.
 
 ---
 
@@ -419,32 +543,51 @@ name and school) or clear the `grades:v2` key in DevTools → Application
 
 ```
 grades/
-├── index.html                      # font links, root div
-├── package.json                    # vite/react/typescript/tailwind
-├── tailwind.config.js              # font family + ink/accent palette
+├── index.html                      # font links, manifest link, theme-color, root div
+├── package.json                    # vite/react/typescript/tailwind/dnd-kit
+├── tailwind.config.js              # darkMode: 'class', ink palette, font families
 ├── postcss.config.js
 ├── tsconfig.json
 ├── vite.config.ts
+├── public/
+│   ├── manifest.webmanifest        # PWA manifest
+│   ├── sw.js                       # service worker (cache-first + SWR shell)
+│   └── icon.svg                    # app icon
 ├── docs/screenshots/               # README assets (regenerable)
 ├── scripts/
 │   └── screenshots.mjs             # puppeteer-core driver: seeds the
-│                                   # app, walks 7 states, saves PNGs
+│                                   # app, walks 11 states, saves PNGs
 └── src/
-    ├── main.tsx                    # React root
-    ├── App.tsx                     # top-level state, layout, CSV handlers
-    ├── index.css                   # base styles, components, print rules
-    ├── types.ts                    # AppState, Subject, GradeItem, StudentInfo
+    ├── main.tsx                    # React root + SW register
+    ├── registerSW.ts               # SW registration (production-only)
+    ├── App.tsx                     # top-level: history, dnd, dialogs, CSV
+    ├── index.css                   # base styles, components, dark mode, print rules
+    ├── types.ts                    # AppState, Subject, GradeItem, etc.
     ├── storage.ts                  # localStorage load/save, uid generator
-    ├── calculations.ts             # FA/SA/Overall/GPA math
+    ├── calculations.ts             # FA/SA/Overall/GPA math + show-math explainers
     ├── validation.ts               # sanitisation, name patterns, completeness
-    ├── csv.ts                      # export, import, RFC4180-ish parser
+    ├── csv.ts                      # export + import + RFC4180-ish parser
+    ├── diff.ts                     # state diff + merge for the import dialog
+    ├── share.ts                    # AES-GCM encrypted shareable links
+    ├── whatIfNeeded.ts             # reverse what-if math (per-subject + cumulative)
+    ├── hooks/
+    │   ├── useHistoryState.ts      # undo/redo with coalescing + keyboard shortcuts
+    │   └── useDarkMode.ts          # auto/light/dark + theme-color sync
     └── components/
         ├── ReportCard.tsx          # top card: title, table, GPA, controls
-        ├── SubjectCard.tsx         # one subject: items, weights, totals
+        ├── Transcript.tsx          # formal Transcript print theme
+        ├── SubjectCard.tsx         # one subject: drag handle, items, totals, math
         ├── GradeRow.tsx            # one assessment row (name/type/weight/mark)
         ├── NumberInput.tsx         # controlled numeric input with text buffer
-        ├── WhatIfBanner.tsx        # off/on explainer banner
-        └── SavedIndicator.tsx      # live "Saved Xs ago" pill
+        ├── WhatIfBanner.tsx        # off/on explainer + dismiss
+        ├── SavedIndicator.tsx      # live "Saved Xs ago" pill
+        ├── Modal.tsx               # generic dialog shell (focus trap, esc, overlay)
+        ├── ReverseWhatIfDialog.tsx # "what do I need?" solver UI
+        ├── DiffDialog.tsx          # CSV-import diff preview + merge/replace toggle
+        ├── ShareDialog.tsx         # encrypted-link generator + clipboard
+        ├── SharedView.tsx          # read-only view rendered when ?#share=… is set
+        ├── ThemeToggle.tsx         # auto/light/dark cycler
+        └── UndoRedoButtons.tsx     # undo/redo button pair
 ```
 
 ---
@@ -454,15 +597,22 @@ grades/
 - **Vite 6** — dev server, build tool
 - **React 18** — UI
 - **TypeScript 5.7** — types and DX
-- **Tailwind CSS 3** — styling (custom `ink` palette, custom component
-  layer)
+- **Tailwind CSS 3** — styling (custom `ink` palette, dark mode via
+  `darkMode: 'class'`, custom component layer)
+- **@dnd-kit/core + sortable** — accessible drag-to-reorder
 - **Fraunces** — display serif (variable, optical sizes), via Google
   Fonts
 - **Hanken Grotesk** — body sans (variable), via Google Fonts
 
-No runtime dependencies beyond React and ReactDOM. CSV import/export,
-PDF print, and persistence all use browser-native APIs (`Blob`,
-`window.print`, `localStorage`).
+Browser-native APIs do most of the heavy lifting:
+- **`Blob` + `URL.createObjectURL`** — CSV download
+- **`window.print` + `@page`** — PDF export (Report and Transcript)
+- **`localStorage`** — auto-save and theme persistence
+- **`crypto.subtle` (Web Crypto)** — AES-GCM-256 for shareable links
+- **`navigator.clipboard`** — copy share URL
+- **Service Worker** — offline cache (production only)
+
+Production bundle: ~80 KB gzipped JS + ~6 KB gzipped CSS.
 
 ---
 
@@ -510,7 +660,39 @@ dependency-light and the format universally readable).
 Edit the `ink` palette in `tailwind.config.js` and the components
 defined under `@layer components` in `src/index.css`. Fonts swap via
 the `<link>` in `index.html` and the `fontFamily` map in
-`tailwind.config.js`.
+`tailwind.config.js`. Dark mode is class-based — flip the `dark` class
+on `<html>` to preview manually, or use the in-app theme toggle.
+
+**Q: Is the encrypted share link really private?**
+The encryption key, IV and ciphertext live in the URL fragment, which
+is the part after `#`. Browsers do not send fragments in HTTP requests
+— they stay entirely client-side. So the host serving the app and any
+network observer can't decrypt your data. **Anyone with the full URL
+can.** Treat it like a private link to a Google Doc: as private as
+the people you give it to.
+
+**Q: What does Undo cover?**
+Every state change to subjects, items, and student/school fields, in
+50-step depth. Rapid typing within 600 ms collapses into one
+history entry, so a single Cmd-Z reverts a whole word. Browser-native
+text undo inside an input field is preserved — the global shortcut is
+suppressed while a text input is focused.
+
+**Q: How does reverse what-if model the unknowns?**
+It assumes every empty assessment scores the same value `x`. For
+per-subject targets it solves analytically:
+`x = (target − known) × 100 / emptyWeight`. For cumulative GPA
+targets across multiple subjects, it bisects over `[0, 100]` because
+the function is monotonic but piecewise. If you'd score differently
+across the empty assessments, the *average* just has to land on the
+number shown.
+
+**Q: Will the PWA work on iOS?**
+Yes. iOS Safari supports installing PWAs via the Share menu → "Add
+to Home Screen". The manifest is honoured and the app opens in its
+own window. Service-worker behaviour is more limited on iOS than on
+Chromium — caching works but background sync, push, etc. are not
+available (and we don't use them).
 
 ---
 
