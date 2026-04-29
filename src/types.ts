@@ -20,8 +20,13 @@ export type StudentInfo = {
   school: string;
 };
 
+export type PrintTheme = "report" | "transcript";
+
 export type AppState = {
   student: StudentInfo;
   subjects: Subject[];
   forecast: boolean;
+  showMath: boolean;
+  printTheme: PrintTheme;
+  whatIfBannerDismissed: boolean;
 };

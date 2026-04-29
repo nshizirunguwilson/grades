@@ -23,6 +23,9 @@ export function loadState(): AppState | null {
       },
       subjects: parsed.subjects,
       forecast: !!parsed.forecast,
+      showMath: !!parsed.showMath,
+      printTheme: parsed.printTheme === "transcript" ? "transcript" : "report",
+      whatIfBannerDismissed: !!parsed.whatIfBannerDismissed,
     };
   } catch {
     return null;

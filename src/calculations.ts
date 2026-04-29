@@ -100,3 +100,41 @@ export function clamp(n: number, min: number, max: number): number {
 export function fmt(n: number, digits = 2): string {
   return n.toFixed(digits);
 }
+
+// "Show the math" helpers — return human-readable formulas that match
+// the runtime calculation.
+
+export function explainSectionTotal(
+  items: Array<{ name: string; value: number | null; weight: number | null }>,
+  type: "FA" | "SA",
+  forecastValues?: Record<string, number | null>, // id → effective value
+): string {
+  const live = items.filter((i) => {
+    const v = forecastValues?.[(i as { id?: string }).id ?? ""] ?? i.value;
+    return v != null && (i.weight ?? 0) > 0;
+  });
+  if (live.length === 0) return `Total ${type} = 0`;
+  const parts = live.map((i) => {
+    const v = forecastValues?.[(i as { id?: string }).id ?? ""] ?? i.value!;
+    return `${v}×${i.weight}`;
+  });
+  return `Total ${type} = (${parts.join(" + ")}) / 100`;
+}
+
+export function explainOverall(
+  faTotal: number,
+  saTotal: number,
+): string {
+  return `Overall = ${fmt(faTotal, 2)} + ${fmt(saTotal, 2)} = ${fmt(faTotal + saTotal, 2)}`;
+}
+
+export function explainGpa(overall: number): string {
+  return `GPA = ${fmt(overall, 2)} ÷ 20 = ${fmt(overall / 20, 2)}`;
+}
+
+export function explainCumulative(subjectGpas: number[]): string {
+  if (subjectGpas.length === 0) return "Cumulative GPA = —";
+  const parts = subjectGpas.map((g) => fmt(g, 2)).join(" + ");
+  const sum = subjectGpas.reduce((a, b) => a + b, 0);
+  return `Cumulative = (${parts}) ÷ ${subjectGpas.length} = ${fmt(sum / subjectGpas.length, 2)}`;
+}

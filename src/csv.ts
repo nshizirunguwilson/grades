@@ -175,6 +175,9 @@ export function importFromCsv(text: string): ImportResult {
     },
     subjects: Array.from(subjectsMap.values()),
     forecast: false,
+    showMath: false,
+    printTheme: "report",
+    whatIfBannerDismissed: false,
   };
 
   return {
