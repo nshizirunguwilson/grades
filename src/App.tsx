@@ -1,11 +1,42 @@
-import { useEffect, useState } from "react";
-import type { AppState, Subject, StudentInfo } from "./types";
+import { useEffect, useMemo, useState } from "react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import type {
+  AppState,
+  Subject,
+  StudentInfo,
+  PrintTheme,
+} from "./types";
 import { loadState, saveState, uid, blankStudent } from "./storage";
 import { exportToCsv, downloadCsv, importFromCsv } from "./csv";
 import { isSubjectComplete } from "./validation";
+import { diffStates, mergeStates, type StateDiff } from "./diff";
+import { decryptShare, isShareFragment } from "./share";
+import { useHistoryState } from "./hooks/useHistoryState";
+import { useDarkMode } from "./hooks/useDarkMode";
 import { SubjectCard } from "./components/SubjectCard";
 import { ReportCard } from "./components/ReportCard";
 import { WhatIfBanner } from "./components/WhatIfBanner";
+import { Transcript } from "./components/Transcript";
+import { ReverseWhatIfDialog } from "./components/ReverseWhatIfDialog";
+import { DiffDialog } from "./components/DiffDialog";
+import { ShareDialog } from "./components/ShareDialog";
+import { SharedView } from "./components/SharedView";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { UndoRedoButtons } from "./components/UndoRedoButtons";
 
 const sample = (): Subject => ({
   id: uid(),
@@ -29,46 +60,82 @@ const initial = (): AppState => ({
   student: blankStudent(),
   subjects: [sample()],
   forecast: false,
+  showMath: false,
+  printTheme: "report",
+  whatIfBannerDismissed: false,
 });
 
+function loadInitial(): AppState {
+  const saved = loadState();
+  if (saved && (saved.subjects.length > 0 || saved.student.fullName))
+    return saved;
+  return initial();
+}
+
 export default function App() {
-  const [state, setState] = useState<AppState>(() => {
-    const saved = loadState();
-    if (saved && (saved.subjects.length > 0 || saved.student.fullName))
-      return saved;
-    return initial();
-  });
+  // Detect a shared link in the URL fragment first.
+  const [sharedState, setSharedState] = useState<AppState | null | "loading">(
+    () => (isShareFragment(window.location.hash) ? "loading" : null),
+  );
+
+  useEffect(() => {
+    if (sharedState !== "loading") return;
+    decryptShare(window.location.hash).then((s) => setSharedState(s));
+  }, [sharedState]);
+
+  // Theme.
+  const { mode: themeMode, setMode: setThemeMode } = useDarkMode();
+
+  // History-aware state.
+  const {
+    state,
+    setState,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useHistoryState<AppState>(loadInitial);
+
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [importMessage, setImportMessage] = useState<{
     tone: "ok" | "error";
     text: string;
   } | null>(null);
 
+  // Pending import (held until the diff is confirmed).
+  const [pendingImport, setPendingImport] = useState<{
+    state: AppState;
+    fileName: string;
+    diff: StateDiff;
+    mode: "replace" | "merge";
+  } | null>(null);
+
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  // Persist to localStorage on every change.
   useEffect(() => {
     saveState(state);
     setLastSavedAt(Date.now());
   }, [state]);
 
-  // auto-dismiss import banner
   useEffect(() => {
     if (!importMessage) return;
     const id = setTimeout(() => setImportMessage(null), 6000);
     return () => clearTimeout(id);
   }, [importMessage]);
 
-  const updateSubject = (next: Subject) => {
+  const updateSubject = (next: Subject) =>
     setState((s) => ({
       ...s,
       subjects: s.subjects.map((sub) => (sub.id === next.id ? next : sub)),
     }));
-  };
 
-  const removeSubject = (id: string) => {
+  const removeSubject = (id: string) =>
     setState((s) => ({
       ...s,
       subjects: s.subjects.filter((sub) => sub.id !== id),
     }));
-  };
 
   const lastSubject =
     state.subjects.length > 0
@@ -84,19 +151,30 @@ export default function App() {
     setState((s) => ({ ...s, subjects: [...s.subjects, blankSubject()] }));
   };
 
-  const toggleForecast = () => {
+  const toggleForecast = () =>
     setState((s) => ({ ...s, forecast: !s.forecast }));
-  };
+
+  const toggleShowMath = () =>
+    setState((s) => ({ ...s, showMath: !s.showMath }));
+
+  const setPrintTheme = (theme: PrintTheme) =>
+    setState((s) => ({ ...s, printTheme: theme }));
+
+  const dismissBanner = () =>
+    setState((s) => ({ ...s, whatIfBannerDismissed: true }));
 
   const clearAll = () => {
-    if (!confirm("Remove all subjects and grades? Your name and school will be kept."))
+    if (
+      !confirm(
+        "Remove all subjects and grades? Your name and school will be kept.",
+      )
+    )
       return;
     setState((s) => ({ ...s, subjects: [blankSubject()], forecast: false }));
   };
 
-  const updateStudent = (patch: Partial<StudentInfo>) => {
+  const updateStudent = (patch: Partial<StudentInfo>) =>
     setState((s) => ({ ...s, student: { ...s.student, ...patch } }));
-  };
 
   const handleExport = () => {
     const csv = exportToCsv(state);
@@ -120,30 +198,14 @@ export default function App() {
         });
         return;
       }
-      const proceed = confirm(
-        `Replace your current data with ${result.state.subjects.length} subject(s) and ${result.rowsImported} grade item(s) from "${file.name}"?`,
-      );
-      if (!proceed) return;
-      setState({
-        student: {
-          fullName: result.state.student.fullName || state.student.fullName,
-          school: result.state.student.school || state.student.school,
-        },
-        subjects:
-          result.state.subjects.length > 0
-            ? result.state.subjects
-            : [blankSubject()],
-        forecast: false,
+      const initialMode: "replace" | "merge" = "merge";
+      setPendingImport({
+        state: result.state,
+        fileName: file.name,
+        diff: diffStates(state, result.state, initialMode),
+        mode: initialMode,
       });
-      const notes =
-        result.errors.length > 0
-          ? ` (${result.errors.length} row${result.errors.length === 1 ? "" : "s"} skipped)`
-          : "";
-      setImportMessage({
-        tone: "ok",
-        text: `Imported ${result.rowsImported} item(s) across ${result.state.subjects.length} subject(s)${notes}.`,
-      });
-    } catch (err) {
+    } catch {
       setImportMessage({
         tone: "error",
         text: "Failed to read file. Make sure it's a valid CSV.",
@@ -151,27 +213,123 @@ export default function App() {
     }
   };
 
+  const setImportMode = (mode: "replace" | "merge") => {
+    setPendingImport((p) =>
+      p ? { ...p, mode, diff: diffStates(state, p.state, mode) } : null,
+    );
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    if (pendingImport.mode === "replace") {
+      setState({
+        student: {
+          fullName:
+            pendingImport.state.student.fullName || state.student.fullName,
+          school:
+            pendingImport.state.student.school || state.student.school,
+        },
+        subjects:
+          pendingImport.state.subjects.length > 0
+            ? pendingImport.state.subjects
+            : [blankSubject()],
+        forecast: false,
+        showMath: state.showMath,
+        printTheme: state.printTheme,
+        whatIfBannerDismissed: state.whatIfBannerDismissed,
+      });
+    } else {
+      const merged = mergeStates(state, pendingImport.state);
+      setState(merged);
+    }
+    setImportMessage({
+      tone: "ok",
+      text: `${pendingImport.mode === "merge" ? "Merged" : "Imported"} ${pendingImport.diff.totals.itemsAdded + pendingImport.diff.totals.itemsChanged} item-change(s) across ${pendingImport.diff.totals.subjectsAdded + pendingImport.diff.totals.subjectsChanged} subject(s).`,
+    });
+    setPendingImport(null);
+  };
+
+  // Drag-and-drop reorder.
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 4 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setState((s) => {
+      const oldIndex = s.subjects.findIndex((sub) => sub.id === active.id);
+      const newIndex = s.subjects.findIndex((sub) => sub.id === over.id);
+      if (oldIndex < 0 || newIndex < 0) return s;
+      return { ...s, subjects: arrayMove(s.subjects, oldIndex, newIndex) };
+    });
+  };
+
+  const handlePrint = () => window.print();
+
+  const adoptSharedView = () => {
+    // Strip the share fragment and reload the editable app.
+    history.replaceState(null, "", window.location.pathname);
+    setSharedState(null);
+  };
+
+  const sortableIds = useMemo(
+    () => state.subjects.map((s) => s.id),
+    [state.subjects],
+  );
+
+  // Render the read-only shared view if applicable.
+  if (sharedState === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-ink-500 dark:text-ink-400 font-serif italic text-lg">
+          Decrypting shared report…
+        </p>
+      </div>
+    );
+  }
+  if (sharedState && sharedState !== null) {
+    return (
+      <SharedView state={sharedState as AppState} onAdoptToMine={adoptSharedView} />
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <div className="max-w-4xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
         {/* Header */}
-        <header className="mb-8 sm:mb-10 no-print">
-          <h1 className="font-serif text-4xl sm:text-5xl text-ink-900 tracking-tight leading-none">
-            Grades<span className="italic text-ink-400">.</span>
-          </h1>
-          <p className="mt-2 text-ink-500 text-[15px] max-w-md">
-            A quiet calculator for marks, weighted across formative and
-            summative work, expressed as GPA on a 5-point scale.
-          </p>
+        <header className="mb-8 sm:mb-10 no-print flex items-start justify-between gap-4">
+          <div>
+            <h1 className="font-serif text-4xl sm:text-5xl text-ink-900 dark:text-ink-50 tracking-tight leading-none">
+              Grades<span className="italic text-ink-400">.</span>
+            </h1>
+            <p className="mt-2 text-ink-500 dark:text-ink-400 text-[15px] max-w-md">
+              A quiet calculator for marks, weighted across formative and
+              summative work, expressed as GPA on a 5-point scale.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <UndoRedoButtons
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undo}
+              onRedo={redo}
+            />
+            <ThemeToggle mode={themeMode} onChange={setThemeMode} />
+          </div>
         </header>
 
-        {/* Import status */}
         {importMessage && (
           <div
             className={`no-print mb-6 rounded-xl border px-5 py-3.5 text-[13.5px] ${
               importMessage.tone === "ok"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-red-300 bg-red-50 text-red-900"
+                ? "border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-900 dark:text-emerald-200"
+                : "border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/30 text-red-900 dark:text-red-200"
             }`}
             role="status"
           >
@@ -179,10 +337,14 @@ export default function App() {
           </div>
         )}
 
-        {/* What-if explainer / status */}
-        <WhatIfBanner forecast={state.forecast} onToggle={toggleForecast} />
+        <WhatIfBanner
+          forecast={state.forecast}
+          dismissed={state.whatIfBannerDismissed}
+          onToggle={toggleForecast}
+          onDismiss={dismissBanner}
+          onOpenReverse={() => setReverseOpen(true)}
+        />
 
-        {/* Report card */}
         <ReportCard
           state={state}
           onUpdateStudent={updateStudent}
@@ -191,33 +353,56 @@ export default function App() {
           onReset={clearAll}
           onExportCsv={handleExport}
           onImportCsv={handleImport}
+          onShare={() => setShareOpen(true)}
+          onOpenReverse={() => setReverseOpen(true)}
+          onToggleShowMath={toggleShowMath}
+          onSetPrintTheme={setPrintTheme}
+          onPrint={handlePrint}
           lastSavedAt={lastSavedAt}
           canAddSubject={canAddSubject}
           addSubjectBlockedReasons={lastCompletion.reasons}
         />
 
-        {/* Subjects */}
-        <div className="space-y-6 no-print">
-          {state.subjects.map((subject) => (
-            <SubjectCard
-              key={subject.id}
-              subject={subject}
-              forecast={state.forecast}
-              onChange={updateSubject}
-              onRemove={() => removeSubject(subject.id)}
-            />
-          ))}
-          {state.subjects.length === 0 && (
-            <div className="text-center py-16 text-ink-400">
-              <p className="font-serif text-2xl italic mb-3">No subjects yet.</p>
-              <button type="button" onClick={addSubject} className="btn-outline">
-                Add your first subject
-              </button>
-            </div>
-          )}
-        </div>
+        {state.printTheme === "transcript" && <Transcript state={state} />}
 
-        {/* Bottom add-subject (so you don't scroll back up) */}
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={sortableIds}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-6 no-print">
+              {state.subjects.map((subject) => (
+                <SubjectCard
+                  key={subject.id}
+                  subject={subject}
+                  forecast={state.forecast}
+                  showMath={state.showMath}
+                  onChange={updateSubject}
+                  onRemove={() => removeSubject(subject.id)}
+                />
+              ))}
+              {state.subjects.length === 0 && (
+                <div className="text-center py-16 text-ink-400 dark:text-ink-500">
+                  <p className="font-serif text-2xl italic mb-3">
+                    No subjects yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={addSubject}
+                    className="btn-outline"
+                  >
+                    Add your first subject
+                  </button>
+                </div>
+              )}
+            </div>
+          </SortableContext>
+        </DndContext>
+
         {state.subjects.length > 0 && (
           <div className="mt-6 no-print">
             <button
@@ -231,8 +416,8 @@ export default function App() {
               }
               className={`w-full flex items-center justify-center gap-2 py-5 rounded-xl border border-dashed transition-colors text-sm font-medium ${
                 canAddSubject
-                  ? "border-ink-300 text-ink-500 hover:border-ink-700 hover:text-ink-900 hover:bg-white cursor-pointer"
-                  : "border-ink-200 text-ink-300 cursor-not-allowed bg-ink-50"
+                  ? "border-ink-300 dark:border-ink-600 text-ink-500 dark:text-ink-400 hover:border-ink-700 dark:hover:border-ink-200 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-white dark:hover:bg-ink-800 cursor-pointer"
+                  : "border-ink-200 dark:border-ink-700 text-ink-300 dark:text-ink-600 cursor-not-allowed bg-ink-50 dark:bg-ink-800/50"
               }`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -245,22 +430,46 @@ export default function App() {
           </div>
         )}
 
-        {/* Legend */}
-        <footer className="mt-12 pt-8 border-t border-ink-200 text-[12.5px] text-ink-400 leading-relaxed space-y-1 no-print">
+        <footer className="mt-12 pt-8 border-t border-ink-200 dark:border-ink-700 text-[12.5px] text-ink-400 dark:text-ink-500 leading-relaxed space-y-1 no-print">
           <p>
-            <span className="font-medium text-ink-600">FA</span> formative · weights sum to 60.{" "}
-            <span className="font-medium text-ink-600">SA</span> summative · weights sum to 40.
+            <span className="font-medium text-ink-600 dark:text-ink-300">FA</span> formative · weights sum to 60.{" "}
+            <span className="font-medium text-ink-600 dark:text-ink-300">SA</span> summative · weights sum to 40.
           </p>
           <p>
             Overall = ΣFA + ΣSA, both weighted by mark/100. GPA = Overall ÷ 20 (linear).
             Cumulative GPA = average of subject GPAs across subjects with marks.
           </p>
           <p>
-            Auto-saves to your browser on every change. Export a CSV to back up
-            or share with friends; importing replaces your current data.
+            Auto-saves to your browser. Press ⌘Z to undo, ⌘⇧Z to redo. Drag the
+            handle on a subject card to reorder. Share an encrypted read-only
+            link with the Share button.
           </p>
         </footer>
       </div>
+
+      {/* Dialogs */}
+      <ReverseWhatIfDialog
+        open={reverseOpen}
+        onClose={() => setReverseOpen(false)}
+        subjects={state.subjects}
+      />
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        state={state}
+      />
+      {pendingImport && (
+        <DiffDialog
+          open={true}
+          onClose={() => setPendingImport(null)}
+          onConfirm={confirmImport}
+          diff={pendingImport.diff}
+          mode={pendingImport.mode}
+          onModeChange={setImportMode}
+          fileName={pendingImport.fileName}
+        />
+      )}
     </div>
   );
 }
+

@@ -28,7 +28,7 @@ export function SavedIndicator({ lastSavedAt }: Props) {
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-[11px] text-ink-400"
+      className="inline-flex items-center gap-1.5 text-[11px] text-ink-400 dark:text-ink-500"
       title="Your data is auto-saved to this browser on every change."
       aria-live="polite"
     >
@@ -38,7 +38,7 @@ export function SavedIndicator({ lastSavedAt }: Props) {
         {justSaved && (
           <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75 animate-ping" />
         )}
-        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600" />
+        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600 dark:bg-emerald-400" />
       </span>
       {relative(diff)}
     </span>

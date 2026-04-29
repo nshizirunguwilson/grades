@@ -22,12 +22,14 @@ export type UseHistoryState<T> = {
   canRedo: boolean;
 };
 
-export function useHistoryState<T>(initial: T): UseHistoryState<T> {
-  const [history, setHistory] = useState<History<T>>({
+export function useHistoryState<T>(
+  initial: T | (() => T),
+): UseHistoryState<T> {
+  const [history, setHistory] = useState<History<T>>(() => ({
     past: [],
-    present: initial,
+    present: typeof initial === "function" ? (initial as () => T)() : initial,
     future: [],
-  });
+  }));
   const lastCommit = useRef(0);
 
   const setState = useCallback(
