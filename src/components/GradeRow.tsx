@@ -36,7 +36,7 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
       </div>
 
       <div className="col-span-4 sm:col-span-2">
-        <div className="inline-flex bg-ink-100 rounded-md p-0.5 text-[12px] font-semibold">
+        <div className="inline-flex bg-ink-100 dark:bg-ink-700 rounded-md p-0.5 text-[12px] font-semibold">
           <button
             type="button"
             onClick={() =>
@@ -46,7 +46,9 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
               })
             }
             className={`px-2.5 py-1 rounded transition-colors ${
-              isFA ? "bg-white text-ink-900 shadow-soft" : "text-ink-500"
+              isFA
+                ? "bg-white dark:bg-ink-900 text-ink-900 dark:text-ink-50 shadow-soft"
+                : "text-ink-500 dark:text-ink-300"
             }`}
             aria-pressed={isFA}
           >
@@ -61,7 +63,9 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
               })
             }
             className={`px-2.5 py-1 rounded transition-colors ${
-              !isFA ? "bg-white text-ink-900 shadow-soft" : "text-ink-500"
+              !isFA
+                ? "bg-white dark:bg-ink-900 text-ink-900 dark:text-ink-50 shadow-soft"
+                : "text-ink-500 dark:text-ink-300"
             }`}
             aria-pressed={!isFA}
           >
@@ -84,10 +88,10 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
               weightOver ? "text-red-600" : ""
             }`}
           />
-          <span className="text-ink-300 text-xs">/100</span>
+          <span className="text-ink-300 dark:text-ink-500 text-xs">/100</span>
         </div>
         {weightOver && (
-          <p className="mt-0.5 text-[10.5px] text-red-600">Max {weightMax}</p>
+          <p className="mt-0.5 text-[10.5px] text-red-600 dark:text-red-400">Max {weightMax}</p>
         )}
       </div>
 
@@ -109,7 +113,7 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
               <div
                 className={`flex items-center gap-1 rounded-md transition-colors ${
                   showingWhatIf
-                    ? "bg-amber-50 border border-dashed border-amber-400 px-2"
+                    ? "bg-amber-50 dark:bg-amber-950/40 border border-dashed border-amber-400 dark:border-amber-500 px-2"
                     : ""
                 }`}
               >
@@ -127,15 +131,17 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                   min={0}
                   max={100}
                   step={0.5}
-                  className={`bg-transparent border-0 px-0 py-1.5 placeholder-ink-300 focus:outline-none transition-colors w-full text-[15px] ${
+                  className={`bg-transparent border-0 px-0 py-1.5 placeholder-ink-300 dark:placeholder-ink-500 focus:outline-none transition-colors w-full text-[15px] ${
                     showingWhatIf
-                      ? "text-amber-900 italic font-semibold"
-                      : "border-b border-ink-200 focus:border-ink-700 text-ink-800"
-                  } ${valueOver ? "text-red-600" : ""}`}
+                      ? "text-amber-900 dark:text-amber-300 italic font-semibold"
+                      : "border-b border-ink-200 dark:border-ink-700 focus:border-ink-700 dark:focus:border-ink-200 text-ink-800 dark:text-ink-100"
+                  } ${valueOver ? "text-red-600 dark:text-red-400" : ""}`}
                 />
                 <span
                   className={`text-xs ${
-                    showingWhatIf ? "text-amber-700" : "text-ink-300"
+                    showingWhatIf
+                      ? "text-amber-700 dark:text-amber-400"
+                      : "text-ink-300 dark:text-ink-500"
                   }`}
                 >
                   /100
@@ -144,7 +150,7 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                   <button
                     type="button"
                     onClick={() => onChange({ whatIf: null })}
-                    className="p-0.5 rounded hover:bg-amber-200 text-amber-800"
+                    className="p-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300"
                     aria-label={
                       hasRealValue
                         ? "Rewind to real mark"
@@ -164,12 +170,12 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                 )}
               </div>
               {showingWhatIf ? (
-                <p className="mt-1 text-[10.5px] text-amber-700 leading-tight">
+                <p className="mt-1 text-[10.5px] text-amber-700 dark:text-amber-400 leading-tight">
                   <span className="font-semibold">What-if</span>
                   {hasRealValue ? (
                     <>
                       {" "}· overriding real mark{" "}
-                      <span className="text-amber-900 font-medium">
+                      <span className="text-amber-900 dark:text-amber-300 font-medium">
                         {item.value}
                       </span>
                     </>
@@ -178,9 +184,9 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
                   )}
                 </p>
               ) : forecast && hasRealValue ? (
-                <p className="mt-1 text-[10.5px] text-ink-400 leading-tight">
+                <p className="mt-1 text-[10.5px] text-ink-400 dark:text-ink-500 leading-tight">
                   Real mark{" "}
-                  <span className="text-ink-700 font-medium">
+                  <span className="text-ink-700 dark:text-ink-200 font-medium">
                     {item.value}
                   </span>{" "}
                   · type to project
@@ -191,11 +197,11 @@ export function GradeRow({ item, forecast, onChange, onRemove }: Props) {
         })()}
       </div>
 
-      <div className="col-span-1 flex justify-end">
+      <div className="col-span-1 flex justify-end no-print">
         <button
           type="button"
           onClick={onRemove}
-          className="text-ink-300 hover:text-ink-700 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1"
+          className="text-ink-300 dark:text-ink-600 hover:text-ink-700 dark:hover:text-ink-200 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1"
           aria-label="Remove item"
           title="Remove"
         >

@@ -1,3 +1,5 @@
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { Subject, GradeItem } from "../types";
 import { uid } from "../storage";
 import {
@@ -5,6 +7,9 @@ import {
   fmt,
   FA_TARGET,
   SA_TARGET,
+  explainSectionTotal,
+  explainOverall,
+  explainGpa,
 } from "../calculations";
 import { sanitizeSubjectName, validateSubjectName } from "../validation";
 import { GradeRow } from "./GradeRow";
@@ -12,6 +17,7 @@ import { GradeRow } from "./GradeRow";
 type Props = {
   subject: Subject;
   forecast: boolean;
+  showMath: boolean;
   onChange: (next: Subject) => void;
   onRemove: () => void;
 };
@@ -27,9 +33,24 @@ function newItem(type: "FA" | "SA"): GradeItem {
   };
 }
 
-export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
+export function SubjectCard({
+  subject,
+  forecast,
+  showMath,
+  onChange,
+  onRemove,
+}: Props) {
   const stats = computeSubjectStats(subject, forecast);
   const nameCheck = validateSubjectName(subject.name);
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: subject.id });
 
   const updateItem = (id: string, patch: Partial<GradeItem>) => {
     onChange({
@@ -54,9 +75,58 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
   const faRemaining = FA_TARGET - stats.faWeightSum;
   const saRemaining = SA_TARGET - stats.saWeightSum;
 
+  // For show-math, build the actual values used at runtime (real or what-if).
+  const effectiveValues: Record<string, number | null> = {};
+  for (const it of subject.items) {
+    effectiveValues[it.id] =
+      forecast && it.whatIf != null ? it.whatIf : it.value;
+  }
+  const faExplain = explainSectionTotal(
+    faItems.map((i) => ({
+      ...i,
+      value: effectiveValues[i.id] ?? null,
+    })),
+    "FA",
+  );
+  const saExplain = explainSectionTotal(
+    saItems.map((i) => ({
+      ...i,
+      value: effectiveValues[i.id] ?? null,
+    })),
+    "SA",
+  );
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
   return (
-    <section className="card p-6 sm:p-7">
+    <section
+      ref={setNodeRef}
+      style={style}
+      className={`card p-6 sm:p-7 ${isDragging ? "dnd-dragging" : ""}`}
+    >
       <header className="flex items-start justify-between gap-4 mb-5">
+        {/* Drag handle */}
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="dnd-grip mt-1 -ml-1 p-1 no-print"
+          aria-label="Drag to reorder"
+          title="Drag to reorder"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="9" cy="6" r="1.5" />
+            <circle cx="15" cy="6" r="1.5" />
+            <circle cx="9" cy="12" r="1.5" />
+            <circle cx="15" cy="12" r="1.5" />
+            <circle cx="9" cy="18" r="1.5" />
+            <circle cx="15" cy="18" r="1.5" />
+          </svg>
+        </button>
+
         <div className="flex-1 min-w-0">
           <input
             type="text"
@@ -72,23 +142,23 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
             aria-invalid={!nameCheck.valid && subject.name.length > 0}
             className={`w-full bg-transparent border-0 px-0 py-0 font-serif text-2xl sm:text-[28px] placeholder-ink-300 focus:outline-none ${
               !nameCheck.valid && subject.name.length > 0
-                ? "text-red-700"
-                : "text-ink-900"
+                ? "text-red-700 dark:text-red-400"
+                : "text-ink-900 dark:text-ink-50"
             }`}
           />
           {subject.name.length > 0 && !nameCheck.valid && (
-            <p className="mt-0.5 text-[11.5px] text-red-600">
+            <p className="mt-0.5 text-[11.5px] text-red-600 dark:text-red-400">
               {nameCheck.message}
             </p>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-400">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-400 dark:text-ink-500">
             <span>{subject.items.length} item{subject.items.length === 1 ? "" : "s"}</span>
-            <span className="text-ink-200">·</span>
-            <span className={stats.faComplete ? "text-ink-500" : "text-amber-700"}>
+            <span className="text-ink-200 dark:text-ink-600">·</span>
+            <span className={stats.faComplete ? "text-ink-500 dark:text-ink-400" : "text-amber-700 dark:text-amber-400"}>
               FA weights {fmt(stats.faWeightSum, 1)}/60
             </span>
-            <span className="text-ink-200">·</span>
-            <span className={stats.saComplete ? "text-ink-500" : "text-amber-700"}>
+            <span className="text-ink-200 dark:text-ink-600">·</span>
+            <span className={stats.saComplete ? "text-ink-500 dark:text-ink-400" : "text-amber-700 dark:text-amber-400"}>
               SA weights {fmt(stats.saWeightSum, 1)}/40
             </span>
           </div>
@@ -96,7 +166,7 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
         <button
           type="button"
           onClick={onRemove}
-          className="btn-ghost text-xs"
+          className="btn-ghost text-xs no-print"
           aria-label="Remove subject"
         >
           Remove
@@ -106,9 +176,11 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
       {/* FA section */}
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="chip bg-ink-100 text-ink-600">Formative · /60</span>
+          <span className="chip bg-ink-100 dark:bg-ink-700 text-ink-600 dark:text-ink-300">
+            Formative · /60
+          </span>
           {!stats.faComplete && (
-            <span className="text-[11px] text-amber-700">
+            <span className="text-[11px] text-amber-700 dark:text-amber-400">
               {faRemaining > 0
                 ? `${fmt(faRemaining, 1)} left`
                 : `over by ${fmt(-faRemaining, 1)}`}
@@ -116,9 +188,9 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           )}
         </div>
       </div>
-      <div className="divide-y divide-ink-100">
+      <div className="divide-y divide-ink-100 dark:divide-ink-700">
         {faItems.length === 0 && (
-          <p className="text-sm text-ink-400 italic py-3">No formative assessments yet.</p>
+          <p className="text-sm text-ink-400 dark:text-ink-500 italic py-3">No formative assessments yet.</p>
         )}
         {faItems.map((item) => (
           <GradeRow
@@ -130,7 +202,7 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           />
         ))}
       </div>
-      <div className="mt-2">
+      <div className="mt-2 no-print">
         <button type="button" onClick={() => addItem("FA")} className="btn-ghost text-xs">
           + Add FA item
         </button>
@@ -141,9 +213,11 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
       {/* SA section */}
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="chip bg-ink-100 text-ink-600">Summative · /40</span>
+          <span className="chip bg-ink-100 dark:bg-ink-700 text-ink-600 dark:text-ink-300">
+            Summative · /40
+          </span>
           {!stats.saComplete && (
-            <span className="text-[11px] text-amber-700">
+            <span className="text-[11px] text-amber-700 dark:text-amber-400">
               {saRemaining > 0
                 ? `${fmt(saRemaining, 1)} left`
                 : `over by ${fmt(-saRemaining, 1)}`}
@@ -151,9 +225,9 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           )}
         </div>
       </div>
-      <div className="divide-y divide-ink-100">
+      <div className="divide-y divide-ink-100 dark:divide-ink-700">
         {saItems.length === 0 && (
-          <p className="text-sm text-ink-400 italic py-3">No summative assessments yet.</p>
+          <p className="text-sm text-ink-400 dark:text-ink-500 italic py-3">No summative assessments yet.</p>
         )}
         {saItems.map((item) => (
           <GradeRow
@@ -165,57 +239,63 @@ export function SubjectCard({ subject, forecast, onChange, onRemove }: Props) {
           />
         ))}
       </div>
-      <div className="mt-2">
+      <div className="mt-2 no-print">
         <button type="button" onClick={() => addItem("SA")} className="btn-ghost text-xs">
           + Add SA item
         </button>
       </div>
 
-      {/* Totals — Total FA / Total SA on the left two columns, Weighted
-          variants stacked beneath them; Overall spans both rows on the right
-          and self-centres vertically. */}
-      <div className="mt-7 pt-5 border-t border-ink-100 grid grid-cols-3 gap-x-5 gap-y-3">
-        {/* Row 1: Total FA */}
+      {/* Totals */}
+      <div className="mt-7 pt-5 border-t border-ink-100 dark:border-ink-700 grid grid-cols-3 gap-x-5 gap-y-3">
         <div>
           <div className="stat-label">Total FA</div>
           <div className="stat-value mt-1 tabular-nums">
             {fmt((stats.faTotal * 100) / FA_TARGET, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+            <span className="text-ink-300 dark:text-ink-500 text-base font-sans">/100</span>
           </div>
         </div>
-        {/* Row 1: Total SA */}
         <div>
           <div className="stat-label">Total SA</div>
           <div className="stat-value mt-1 tabular-nums">
             {fmt((stats.saTotal * 100) / SA_TARGET, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+            <span className="text-ink-300 dark:text-ink-500 text-base font-sans">/100</span>
           </div>
         </div>
-        {/* Right column: Overall, vertically centred across both rows */}
         <div className="row-span-2 self-center">
           <div className="stat-label">Overall</div>
           <div className="stat-value mt-1 tabular-nums">
             {fmt(stats.overall, 2)}
-            <span className="text-ink-300 text-base font-sans">/100</span>
+            <span className="text-ink-300 dark:text-ink-500 text-base font-sans">/100</span>
           </div>
         </div>
-        {/* Row 2: Weighted FA */}
-        <div className="pt-3 border-t border-dashed border-ink-100">
-          <div className="stat-label text-ink-300">Weighted FA</div>
-          <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+        <div className="pt-3 border-t border-dashed border-ink-100 dark:border-ink-700">
+          <div className="stat-label text-ink-300 dark:text-ink-500">Weighted FA</div>
+          <div className="mt-0.5 font-serif text-xl text-ink-700 dark:text-ink-200 leading-none tabular-nums">
             {fmt(stats.faTotal, 2)}
-            <span className="text-ink-300 text-sm font-sans">/60</span>
+            <span className="text-ink-300 dark:text-ink-500 text-sm font-sans">/60</span>
           </div>
         </div>
-        {/* Row 2: Weighted SA */}
-        <div className="pt-3 border-t border-dashed border-ink-100">
-          <div className="stat-label text-ink-300">Weighted SA</div>
-          <div className="mt-0.5 font-serif text-xl text-ink-700 leading-none tabular-nums">
+        <div className="pt-3 border-t border-dashed border-ink-100 dark:border-ink-700">
+          <div className="stat-label text-ink-300 dark:text-ink-500">Weighted SA</div>
+          <div className="mt-0.5 font-serif text-xl text-ink-700 dark:text-ink-200 leading-none tabular-nums">
             {fmt(stats.saTotal, 2)}
-            <span className="text-ink-300 text-sm font-sans">/40</span>
+            <span className="text-ink-300 dark:text-ink-500 text-sm font-sans">/40</span>
           </div>
         </div>
       </div>
+
+      {/* Show-the-math reveal */}
+      {showMath && (
+        <div className="mt-5 p-4 rounded-md bg-ink-50 dark:bg-ink-900 border border-dashed border-ink-200 dark:border-ink-700 font-mono text-[12px] text-ink-600 dark:text-ink-300 space-y-1.5 leading-relaxed no-print">
+          <p className="stat-label font-sans !text-[10.5px] mb-1.5">
+            Show the math
+          </p>
+          <p>{faExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.faTotal, 2)}</span></p>
+          <p>{saExplain} = <span className="text-ink-900 dark:text-ink-50 font-semibold">{fmt(stats.saTotal, 2)}</span></p>
+          <p>{explainOverall(stats.faTotal, stats.saTotal)}</p>
+          <p>{explainGpa(stats.overall)}</p>
+        </div>
+      )}
     </section>
   );
 }
