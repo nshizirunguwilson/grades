@@ -7,9 +7,13 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
-    @apply bg-ink-50 text-ink-800 font-sans;
+    @apply bg-ink-50 text-ink-800 font-sans dark:bg-ink-900 dark:text-ink-100;
     font-feature-settings: "ss01", "ss02";
     letter-spacing: -0.003em;
   }
@@ -32,41 +36,63 @@
   .field {
     @apply w-full bg-transparent border-0 border-b border-ink-200 px-0 py-1.5
            text-ink-800 placeholder-ink-300
-           focus:outline-none focus:border-ink-700 transition-colors;
+           focus:outline-none focus:border-ink-700 transition-colors
+           dark:border-ink-700 dark:text-ink-100 dark:placeholder-ink-500
+           dark:focus:border-ink-200;
   }
   .field-pill {
     @apply bg-white border border-ink-200 rounded-md px-2.5 py-1.5
            text-ink-800 placeholder-ink-300
-           focus:outline-none focus:border-ink-700 transition-colors;
+           focus:outline-none focus:border-ink-700 transition-colors
+           dark:bg-ink-800 dark:border-ink-700 dark:text-ink-100
+           dark:placeholder-ink-500 dark:focus:border-ink-200;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md
            px-3 py-1.5 text-sm font-medium transition-all
-           focus:outline-none focus:ring-2 focus:ring-ink-700/20;
+           focus:outline-none focus:ring-2 focus:ring-ink-700/20
+           dark:focus:ring-ink-200/20;
   }
   .btn-primary {
-    @apply btn bg-ink-800 text-ink-50 hover:bg-ink-700 active:bg-ink-900;
+    @apply btn bg-ink-800 text-ink-50 hover:bg-ink-700 active:bg-ink-900
+           dark:bg-ink-100 dark:text-ink-900 dark:hover:bg-ink-200;
   }
   .btn-ghost {
-    @apply btn text-ink-500 hover:text-ink-800 hover:bg-ink-100;
+    @apply btn text-ink-500 hover:text-ink-800 hover:bg-ink-100
+           dark:text-ink-400 dark:hover:text-ink-100 dark:hover:bg-ink-800;
   }
   .btn-outline {
-    @apply btn border border-ink-200 text-ink-700 hover:border-ink-700 hover:text-ink-900;
+    @apply btn border border-ink-200 text-ink-700 hover:border-ink-700 hover:text-ink-900
+           dark:border-ink-700 dark:text-ink-200 dark:hover:border-ink-200 dark:hover:text-ink-50;
   }
   .chip {
     @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tracking-wide uppercase;
   }
   .card {
-    @apply bg-white border border-ink-200 rounded-xl shadow-soft;
+    @apply bg-white border border-ink-200 rounded-xl shadow-soft
+           dark:bg-ink-800 dark:border-ink-700;
   }
   .stat-label {
-    @apply text-[11px] uppercase tracking-[0.14em] text-ink-400 font-medium;
+    @apply text-[11px] uppercase tracking-[0.14em] text-ink-400 font-medium
+           dark:text-ink-500;
   }
   .stat-value {
-    @apply font-serif text-3xl text-ink-900 leading-none;
+    @apply font-serif text-3xl text-ink-900 leading-none
+           dark:text-ink-50;
   }
   .divider {
-    @apply h-px bg-ink-200;
+    @apply h-px bg-ink-200 dark:bg-ink-700;
+  }
+  /* Drag-and-drop helpers (used by SubjectCard) */
+  .dnd-grip {
+    @apply text-ink-300 hover:text-ink-700 cursor-grab active:cursor-grabbing
+           dark:text-ink-600 dark:hover:text-ink-300;
+  }
+  .dnd-dragging {
+    @apply opacity-40;
+  }
+  .dnd-over {
+    @apply ring-2 ring-ink-300 dark:ring-ink-500;
   }
 }
 
@@ -74,8 +100,6 @@
   @page {
     size: A4;
     margin: 16mm;
-    /* Suppresses the URL/page-number/timestamp browser headers in
-       Chromium-based browsers when "Headers and footers" is left on. */
     @top-left { content: ""; }
     @top-right { content: ""; }
     @bottom-left { content: ""; }
@@ -84,15 +108,26 @@
   html,
   body {
     background: #ffffff !important;
+    color: #1a1813 !important;
+  }
+  /* Always print in light theme regardless of dark mode setting. */
+  html.dark {
+    background: #ffffff !important;
   }
   body * {
     visibility: hidden;
   }
   .report-card-print,
-  .report-card-print * {
+  .report-card-print *,
+  .transcript-print,
+  .transcript-print * {
     visibility: visible;
+    color: #1a1813 !important;
+    background: white !important;
+    border-color: #d9d5c8 !important;
   }
-  .report-card-print {
+  .report-card-print,
+  .transcript-print {
     position: absolute !important;
     left: 0;
     top: 0;
@@ -102,7 +137,6 @@
     border: none !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    background: white !important;
   }
   .no-print {
     display: none !important;
